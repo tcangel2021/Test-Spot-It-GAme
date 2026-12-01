@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SPOT IT! – The Detective Flashlight Mission</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy-deep: #070b1e;
+      --purple-deep: #151036;
+      --amber-glow: #fbbf24;
+      --amber-bright: #fef08a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Nunito', sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1e184f 0%, #0b102b 55%, #050817 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Animated Stars & Title Atmosphere */
+    .star {
+      position: absolute;
+      background: #fef9c3;
+      border-radius: 50%;
+      animation: twinkle var(--dur, 3s) infinite ease-in-out;
+      pointer-events: none;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.2; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.25); box-shadow: 0 0 10px #fde047; }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(4deg); }
+    }
+
+    @keyframes beamPulse {
+      0%, 100% { opacity: 0.55; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.04); }
+    }
+
+    .animate-float {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+
+    .animate-beam {
+      animation: beamPulse 3s ease-in-out infinite;
+    }
+
+    /* Tactile Classroom Buttons */
+    .btn-detective {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 10px 20px rgba(0, 0, 0, 0.35);
+    }
+    .btn-detective:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+    .btn-detective:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Game Stage & Flashlight Canvas */
+    #game-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 70vh;
+      background-color: #090d24;
+      background-size: cover;
+      background-position: center;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      touch-action: none;
+      cursor: none;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 0 3px rgba(251, 191, 36, 0.35);
+    }
+
+    #flashlight-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* Hidden Clues inside Scene */
+    .scene-clue {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      transition: filter 0.15s ease, transform 0.15s ease;
+      pointer-events: none; /* Handled strictly by geometric stage hit-testing */
+    }
+
+    .scene-clue.illuminated {
+      filter: drop-shadow(0 0 14px rgba(253, 224, 71, 0.95)) brightness(1.12);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    .word-clue-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      color: #1e1b4b;
+      border: 3px solid #f59e0b;
+      border-radius: 0.85rem;
+      padding: 0.35rem 0.85rem;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Object Position Editor */
+    #position-editor-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #0f172a;
+      background-size: cover;
+      background-position: center;
+      border-radius: 1rem;
+      overflow: hidden;
+      touch-action: none;
+      border: 3px solid #6366f1;
+    }
+
+    .editor-clue-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      border: 2px dashed rgba(250, 204, 21, 0.85);
+      background: rgba(15, 23, 42, 0.35);
+      border-radius: 0.75rem;
+      padding: 4px;
+      touch-action: none;
+    }
+    .editor-clue-item:active {
+      cursor: grabbing;
+      border-color: #34d399;
+      z-index: 30;
+    }
+
+    .resize-handle {
+      position: absolute;
+      right: -10px;
+      bottom: -10px;
+      width: 24px;
+      height: 24px;
+      background: #fbbf24;
+      border: 2px solid #1e1b4b;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      z-index: 40;
+    }
+
+    /* Animations for Sentence Validation */
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shakeError 0.45s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      75% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Custom Scrollbar for Workshop */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #4338ca;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #6366f1;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-slate-900">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ==================== 1. TITLE SCREEN ==================== -->
+  <section id="screen-title" class="relative min-h-screen flex flex-col items-center justify-between p-4 sm:p-8 overflow-hidden bg-slate-950" style="background-image: linear-gradient(to bottom, rgba(7, 11, 30, 0.78) 0%, rgba(7, 11, 30, 0.12) 34%, rgba(7, 11, 30, 0.14) 64%, rgba(7, 11, 30, 0.88) 100%), radial-gradient(circle at center, transparent 48%, rgba(5, 8, 23, 0.65) 100%), url('Thanksgiving Dinner – 30 Nov 2026, 3.41 pm.png'); background-size: cover; background-position: center; background-repeat: no-repeat;">
+    <!-- Starfield container -->
+    <div id="starfield" class="absolute inset-0 overflow-hidden pointer-events-none opacity-65"></div>
+
+    <!-- Top Title Header (Positioned cleanly above the explorers' faces) -->
+    <div class="relative z-10 max-w-4xl w-full flex flex-col items-center text-center pt-1 sm:pt-3">
+      <!-- Title Badge -->
+      <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-slate-950/75 backdrop-blur-sm border border-amber-300/60 text-amber-200 text-xs sm:text-sm font-bold tracking-wide mb-2 shadow-lg">
+        <span>🔦 GRADES 1–6 CLASSROOM EDITION</span>
+      </div>
+
+      <h1 class="text-5xl sm:text-7xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 drop-shadow-[0_5px_0_rgba(15,23,42,0.95)] [filter:drop-shadow(0_0_24px_rgba(251,191,36,0.55))]">
+        SPOT IT!
+      </h1>
+      <p class="text-lg sm:text-3xl font-display font-bold text-amber-50 px-5 py-1 rounded-2xl bg-slate-950/60 backdrop-blur-xs border border-amber-300/25 mt-1 tracking-wide drop-shadow-[0_3px_6px_rgba(0,0,0,0.9)]">
+        The Detective Flashlight Mission
+      </p>
+    </div>
+
+    <!-- Bottom Controls Dock (Positioned neatly below the glowing footprint centerpiece) -->
+    <div class="relative z-10 max-w-3xl w-full flex flex-col items-center text-center pb-1 sm:pb-3">
+      <!-- Main Mode Buttons -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full mb-3.5">
+        <button onclick="startGame('picture')" class="btn-detective group relative flex items-center justify-center gap-3 px-6 py-4 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-display text-2xl sm:text-3xl font-bold border-2 border-amber-100">
+          <span class="text-3xl group-hover:scale-110 transition-transform">🖼️</span>
+          <span>PICTURE DETECTIVE</span>
+        </button>
+
+        <button onclick="startGame('sentence')" class="btn-detective group relative flex items-center justify-center gap-3 px-6 py-4 rounded-2xl bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-600 text-slate-950 font-display text-2xl sm:text-3xl font-bold border-2 border-emerald-100">
+          <span class="text-3xl group-hover:scale-110 transition-transform">📝</span>
+          <span>SENTENCE DETECTIVE</span>
+        </button>
+      </div>
+
+      <!-- Utility Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full">
+        <button onclick="openWorkshop()" class="btn-detective flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600/95 hover:bg-indigo-500 text-white font-bold text-sm sm:text-lg border border-indigo-300/70 backdrop-blur-xs">
+          <span>🛠️</span> TEACHER SETTINGS
+        </button>
+
+        <button onclick="openHowToPlay()" class="btn-detective flex items-center gap-2 px-5 py-3 rounded-xl bg-purple-700/95 hover:bg-purple-600 text-white font-bold text-sm sm:text-lg border border-purple-300/70 backdrop-blur-xs">
+          <span>❓</span> HOW TO PLAY
+        </button>
+
+        <button onclick="toggleFullScreen()" class="btn-detective flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-200 font-bold text-sm sm:text-lg border border-amber-300/40 backdrop-blur-xs">
+          <span>⛶</span> FULL SCREEN
+        </button>
+      </div>
+
+      <!-- Quick Status Pill -->
+      <div id="title-status-pill" class="mt-3 text-xs sm:text-sm text-amber-100 bg-slate-950/80 backdrop-blur-sm px-4 py-1.5 rounded-full border border-amber-400/40 shadow-lg">
+        Loading mission configuration...
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. ACTIVE GAMEPLAY SCREEN ==================== -->
+  <section id="screen-game" class="hidden min-h-screen flex flex-col p-3 sm:p-5 max-w-7xl mx-auto">
+    <!-- Top HUD Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-indigo-500/40 rounded-2xl px-4 py-2.5 mb-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <span id="hud-mode-badge" class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm sm:text-base">
+          PICTURE DETECTIVE
+        </span>
+        <div id="hud-progress" class="font-display font-bold text-lg sm:text-2xl text-amber-300">
+          PICTURES FOUND: 0 / 8
+        </div>
+      </div>
+
+      <!-- Score / Team Info -->
+      <div id="hud-scoreboard" class="flex flex-wrap items-center gap-2">
+        <!-- Populated dynamically for Solo or Team Mode -->
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2">
+        <div class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700 font-mono text-sm sm:text-base text-cyan-300">
+          ⏱️ <span id="hud-timer">00:00</span>
+        </div>
+        <button id="btn-switch-team" onclick="cycleActiveTeam()" class="hidden btn-detective px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm border border-indigo-400">
+          🔄 NEXT TEAM
+        </button>
+        <button onclick="confirmEndGame()" class="btn-detective px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm border border-rose-400">
+          ✖ END GAME
+        </button>
+      </div>
+    </header>
+
+    <!-- Flashlight Search Stage -->
+    <div class="relative flex-1 flex flex-col items-center justify-center">
+      <div id="game-stage">
+        <!-- Hidden clues injected here -->
+        <div id="clues-layer" class="absolute inset-0"></div>
+        <!-- HTML5 Canvas Darkness & Spotlight Layer -->
+        <canvas id="flashlight-canvas"></canvas>
+
+        <!-- Countdown Overlay -->
+        <div id="countdown-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/85 flex flex-col items-center justify-center">
+          <div id="countdown-number" class="font-display font-black text-8xl sm:text-9xl text-amber-400 drop-shadow-[0_0_30px_rgba(251,191,36,0.8)] animate-pop">
+            3
+          </div>
+          <p class="text-indigo-200 font-bold text-lg sm:text-2xl mt-2">Get your flashlight ready!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sentence Construction Workspace (Shown only in Sentence Detective Mode) -->
+    <div id="sentence-workspace" class="hidden mt-3 bg-slate-900/95 border-2 border-emerald-500/50 rounded-2xl p-3 sm:p-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🧩</span>
+          <h3 class="font-display font-bold text-lg sm:text-xl text-emerald-300">SENTENCE BUILDER</h3>
+          <span id="sentence-hint-banner" class="hidden px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400 text-amber-200 text-xs sm:text-sm font-bold"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-show-hint" onclick="useSentenceHint()" class="hidden btn-detective px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm">
+            💡 SHOW HINT
+          </button>
+          <button onclick="clearSentenceSlots()" class="btn-detective px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm">
+            🧹 CLEAR SENTENCE
+          </button>
+          <button onclick="checkBuiltSentence()" class="btn-detective px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm sm:text-base border border-emerald-200">
+            ✅ CHECK SENTENCE
+          </button>
+        </div>
+      </div>
+
+      <!-- Target Sentence Slots -->
+      <div class="mb-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Arrange collected words in order (Tap or Drag):</div>
+        <div id="sentence-slots" class="flex flex-wrap items-center gap-2 min-h-[54px] p-2 rounded-xl bg-slate-950/80 border border-slate-700"></div>
+      </div>
+
+      <!-- Collected Word Bank -->
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-300/90 mb-1.5">COLLECTED WORDS:</div>
+        <div id="collected-words-bank" class="flex flex-wrap items-center gap-2 min-h-[48px] p-2 rounded-xl bg-indigo-950/40 border border-indigo-500/30">
+          <span class="text-slate-400 text-sm italic">Shine your flashlight on the scene above to find hidden words...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. DISCOVERY & CHALLENGE MODALS ==================== -->
+  <!-- Picture Vocabulary Flashcard Modal -->
+  <div id="modal-flashcard" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-indigo-900 to-slate-900 border-4 border-amber-400 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl animate-pop">
+      <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 text-amber-300 font-bold text-sm mb-3">
+        ✨ CLUE DISCOVERED!
+      </div>
+
+      <div class="w-44 h-44 sm:w-52 sm:h-52 mx-auto bg-white rounded-2xl p-4 flex items-center justify-center shadow-inner mb-4 border-4 border-amber-200">
+        <img id="flashcard-img" src="" alt="Vocabulary Clue" class="max-w-full max-h-full object-contain" />
+      </div>
+
+      <h2 id="flashcard-word" class="font-display font-black text-4xl sm:text-5xl text-amber-300 tracking-wide mb-2">
+        Apple
+      </h2>
+
+      <!-- Speaking Challenge Box -->
+      <div id="flashcard-speaking-box" class="my-4 p-3.5 rounded-2xl bg-indigo-950/90 border border-indigo-400/40 text-left">
+        <div class="text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1">🗣️ SPEAKING CHALLENGE</div>
+        <p id="flashcard-speaking-prompt" class="text-base sm:text-lg font-bold text-white">
+          Level 1: Say the word aloud clearly!
+        </p>
+      </div>
+
+      <!-- Team Award Controls (Visible in Team Mode) -->
+      <div id="flashcard-team-award" class="hidden my-3 p-3 rounded-2xl bg-slate-800/90 border border-amber-400/40">
+        <div class="text-xs font-bold text-amber-200 uppercase mb-2">Teacher: Award Points to Team</div>
+        <div id="flashcard-team-buttons" class="flex flex-wrap justify-center gap-2"></div>
+      </div>
+
+      <button onclick="closeFlashcardModal()" class="btn-detective w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 text-slate-950 font-display font-bold text-2xl border-2 border-emerald-200 mt-2">
+        CONTINUE ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- Sentence Word Quick Discovery Popup -->
+  <div id="modal-word-found" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-4 border-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl animate-pop">
+      <div class="text-sm font-black uppercase tracking-wider text-amber-950 mb-1">🔎 WORD CLUE FOUND!</div>
+      <div id="found-word-display" class="font-display font-black text-5xl sm:text-6xl my-4 bg-white/90 py-4 px-6 rounded-2xl shadow-inner border-2 border-amber-600">
+        pizza.
+      </div>
+      <p class="font-bold text-amber-950 mb-4">Added to your Sentence Builder!</p>
+      <button onclick="closeWordFoundModal()" class="btn-detective w-full py-3.5 rounded-2xl bg-slate-900 text-amber-300 font-display font-bold text-xl">
+        KEEP SEARCHING ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- Sentence Completed Celebration Modal -->
+  <div id="modal-sentence-success" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-emerald-900 to-slate-900 border-4 border-emerald-400 rounded-3xl max-w-xl w-full p-6 text-center shadow-2xl animate-pop">
+      <div class="text-5xl mb-2">🎉🕵️‍♂️✨</div>
+      <h2 class="font-display font-black text-3xl sm:text-4xl text-emerald-300 mb-2">
+        GREAT JOB, DETECTIVE!
+      </h2>
+      <div id="completed-sentence-text" class="text-2xl sm:text-3xl font-display font-bold text-white bg-slate-950/80 border-2 border-emerald-500/50 rounded-2xl p-4 my-4">
+        I like eating pizza.
+      </div>
+
+      <!-- Sentence Speaking Challenge -->
+      <div id="sentence-speaking-box" class="my-3 p-3.5 rounded-2xl bg-emerald-950/90 border border-emerald-400/40 text-left">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">🗣️ SENTENCE SPEAKING CHALLENGE</div>
+        <p id="sentence-speaking-prompt" class="text-base sm:text-lg font-bold text-white">
+          Level 1: Read the completed sentence aloud!
+        </p>
+      </div>
+
+      <!-- Team Award Controls -->
+      <div id="sentence-team-award" class="hidden my-3 p-3 rounded-2xl bg-slate-800/90 border border-emerald-400/40">
+        <div class="text-xs font-bold text-emerald-200 uppercase mb-2">Teacher: Award Sentence Points</div>
+        <div id="sentence-team-buttons" class="flex flex-wrap justify-center gap-2"></div>
+      </div>
+
+      <button onclick="advanceToNextSentence()" class="btn-detective w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-display font-bold text-2xl border-2 border-amber-200 mt-2">
+        NEXT MISSION ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- End Game Confirmation Modal (Replaces native confirm()) -->
+  <div id="modal-confirm-end" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-rose-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+      <h3 class="font-display font-bold text-2xl text-white mb-2">End Current Mission?</h3>
+      <p class="text-slate-300 mb-6">Do you want to finish now and view the mission summary, or return to the title screen?</p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="hideModal('modal-confirm-end')" class="btn-detective flex-1 py-3 rounded-xl bg-slate-700 text-white font-bold">
+          Resume Game
+        </button>
+        <button onclick="hideModal('modal-confirm-end'); finishGame();" class="btn-detective flex-1 py-3 rounded-xl bg-amber-500 text-slate-950 font-bold">
+          Finish & Summary
+        </button>
+        <button onclick="hideModal('modal-confirm-end'); returnToTitle();" class="btn-detective flex-1 py-3 rounded-xl bg-rose-600 text-white font-bold">
+          Title Screen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. GAME COMPLETION SCREEN ==================== -->
+  <section id="screen-complete" class="hidden min-h-screen flex items-center justify-center p-4 sm:p-8">
+    <div class="max-w-3xl w-full bg-slate-900/95 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+      <div class="text-5xl sm:text-6xl mb-2">🏆🔦🎊</div>
+      <h1 class="font-display font-black text-3xl sm:text-5xl text-amber-300 mb-1">MISSION ACCOMPLISHED!</h1>
+      <p id="complete-subtitle" class="text-indigo-200 text-lg font-bold mb-6">All clues have been uncovered!</p>
+
+      <!-- Stats Summary Grid -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+        <div class="bg-slate-950/80 border border-indigo-500/40 rounded-2xl p-3 sm:p-4">
+          <div class="text-xs font-bold uppercase text-indigo-300" id="stat-label-1">DISCOVERED</div>
+          <div class="font-display font-black text-2xl sm:text-3xl text-white mt-1" id="stat-val-1">8 / 8</div>
+        </div>
+        <div class="bg-slate-950/80 border border-amber-500/40 rounded-2xl p-3 sm:p-4">
+          <div class="text-xs font-bold uppercase text-amber-300">FINAL SCORE</div>
+          <div class="font-display font-black text-2xl sm:text-3xl text-amber-400 mt-1" id="stat-val-2">800</div>
+        </div>
+        <div class="bg-slate-950/80 border border-cyan-500/40 rounded-2xl p-3 sm:p-4">
+          <div class="text-xs font-bold uppercase text-cyan-300">ELAPSED TIME</div>
+          <div class="font-display font-black text-2xl sm:text-3xl text-cyan-300 mt-1" id="stat-val-3">01:15</div>
+        </div>
+      </div>
+
+      <!-- Team Scoreboard (If Team Mode) -->
+      <div id="complete-team-board" class="hidden mb-6 bg-indigo-950/60 border border-indigo-400/40 rounded-2xl p-4">
+        <h3 class="font-display font-bold text-xl text-amber-300 mb-3">🏅 FINAL TEAM SCOREBOARD</h3>
+        <div id="complete-team-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Review Gallery of Discovered Flashcards or Completed Sentences -->
+      <div class="mb-6 text-left bg-slate-950/70 border border-slate-700 rounded-2xl p-4 max-h-60 overflow-y-auto">
+        <h3 class="font-display font-bold text-lg text-emerald-300 mb-3" id="complete-review-title">📚 MISSION REVIEW</h3>
+        <div id="complete-review-items" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="restartCurrentMode()" class="btn-detective px-6 py-3.5 rounded-2xl bg-emerald-500 text-slate-950 font-display font-bold text-xl border border-emerald-200">
+          🔄 PLAY AGAIN / RESTART
+        </button>
+        <button onclick="returnToTitle()" class="btn-detective px-6 py-3.5 rounded-2xl bg-indigo-600 text-white font-display font-bold text-xl border border-indigo-400">
+          🏠 RETURN TO TITLE SCREEN
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. HOW TO PLAY SCREEN ==================== -->
+  <section id="screen-howto" class="hidden min-h-screen flex items-center justify-center p-4 sm:p-8">
+    <div class="max-w-3xl w-full bg-slate-900/95 border-2 border-purple-400 rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-black text-3xl text-amber-300">❓ HOW TO PLAY</h2>
+        <button onclick="returnToTitle()" class="btn-detective px-4 py-2 rounded-xl bg-slate-800 text-white font-bold">
+          ✖ CLOSE
+        </button>
+      </div>
+
+      <div class="flex gap-2 mb-5">
+        <button id="tab-howto-pic" onclick="switchHowToTab('picture')" class="flex-1 py-3 rounded-xl font-display font-bold text-lg bg-amber-400 text-slate-950">
+          🖼️ PICTURE DETECTIVE
+        </button>
+        <button id="tab-howto-sent" onclick="switchHowToTab('sentence')" class="flex-1 py-3 rounded-xl font-display font-bold text-lg bg-slate-800 text-slate-300">
+          📝 SENTENCE DETECTIVE
+        </button>
+      </div>
+
+      <div id="howto-content-picture" class="space-y-2.5 text-base sm:text-lg text-slate-100">
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">1</span> Wait for the 3, 2, 1, GO! countdown.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">2</span> Move your flashlight around the dark mystery scene.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">3</span> Look carefully for hidden picture clues.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">4</span> Shine your flashlight directly onto a picture until it glows.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">5</span> Click or tap the illuminated picture (taps in the dark won't work!).</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">6</span> Discover the English vocabulary flashcard.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">7</span> Say the word aloud or complete the teacher's speaking challenge.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">8</span> Find all the hidden pictures to complete the mission!</div>
+      </div>
+
+      <div id="howto-content-sentence" class="hidden space-y-2.5 text-base sm:text-lg text-slate-100">
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">1</span> Wait for the 3, 2, 1, GO! countdown.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">2</span> Search the dark scene for hidden word cards.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">3</span> Shine your flashlight beam onto each word card.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">4</span> Tap or click the illuminated word to collect it.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">5</span> Collect all the words from the scene.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">6</span> Drag or tap the collected word cards into the Sentence Builder slots.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">7</span> Arrange the words in the proper English word order.</div>
+        <div class="p-3 rounded-xl bg-slate-800/80 flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0">8</span> Press CHECK SENTENCE to verify your answer!</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. TEACHER SETTINGS / WORKSHOP ==================== -->
+  <section id="screen-workshop" class="hidden min-h-screen p-3 sm:p-6 max-w-7xl mx-auto">
+    <!-- Top Workshop Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-indigo-500/40 rounded-2xl p-4 mb-4 shadow-lg">
+      <div>
+        <h2 class="font-display font-black text-2xl sm:text-3xl text-amber-300">🛠️ TEACHER WORKSHOP</h2>
+        <p class="text-xs sm:text-sm text-indigo-200">Customize Picture Clues, Sentence Challenges, Flashlight Physics, Teams & Positions</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportActivityJSON()" class="btn-detective px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs sm:text-sm">
+          📤 EXPORT JSON
+        </button>
+        <label class="btn-detective cursor-pointer px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs sm:text-sm">
+          📥 IMPORT JSON
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="importActivityJSON(event)" />
+        </label>
+        <button onclick="saveAllSettings()" class="btn-detective px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm">
+          💾 SAVE CHANGES
+        </button>
+        <button onclick="returnToTitle()" class="btn-detective px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm">
+          🏠 BACK TO TITLE
+        </button>
+      </div>
+    </div>
+
+    <!-- Workshop Navigation Tabs -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button onclick="switchWorkshopTab('picture')" id="wtab-picture" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base bg-amber-400 text-slate-950">
+        🖼️ 1. Picture Detective Clues
+      </button>
+      <button onclick="switchWorkshopTab('sentence')" id="wtab-sentence" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base bg-slate-800 text-slate-300">
+        📝 2. Sentence Detective Creator
+      </button>
+      <button onclick="switchWorkshopTab('positions')" id="wtab-positions" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base bg-slate-800 text-slate-300">
+        🎯 3. Object Position Editor
+      </button>
+      <button onclick="switchWorkshopTab('settings')" id="wtab-settings" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base bg-slate-800 text-slate-300">
+        🔦 4. Flashlight, Teams & Audio
+      </button>
+    </div>
+
+    <!-- TAB 1: PICTURE DETECTIVE PRESET EDITOR -->
+    <div id="wpanel-picture" class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-800">
+        <div>
+          <h3 class="font-display font-bold text-xl text-amber-300">Picture Detective Vocabulary Clues</h3>
+          <p class="text-sm text-slate-300">Pictures appear hidden in the dark scene. Vocabulary names appear only after discovery.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="resetFoodPresets()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold text-xs sm:text-sm border border-slate-600">
+            🍎 Restore 8 Food Presets
+          </button>
+          <button onclick="addNewPictureClue()" class="btn-detective px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm">
+            ➕ Add New Picture Clue
+          </button>
+        </div>
+      </div>
+
+      <!-- Clipboard Paste Helper -->
+      <div id="clipboard-paste-zone" tabindex="0" class="mb-4 p-3 rounded-xl bg-indigo-950/60 border border-dashed border-indigo-400 text-center text-sm text-indigo-200 focus:outline-none focus:border-amber-400">
+        📋 <strong>Tip:</strong> Click here and press <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Cmd+V</kbd> to paste an image directly from your clipboard as a new clue!
+      </div>
+
+      <div id="picture-clues-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- TAB 2: SENTENCE DETECTIVE ACTIVITY CREATOR -->
+    <div id="wpanel-sentence" class="hidden bg-slate-900/90 border border-slate-700 rounded-2xl p-4 sm:p-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Column: Sentence List & Difficulty Presets -->
+        <div class="lg:col-span-5 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-800 pb-4 lg:pb-0 lg:pr-5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-xl text-emerald-300">Target Sentences (<span id="sentence-count-badge">0</span>)</h3>
+            <button onclick="addNewSentenceItem()" class="btn-detective px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm">
+              ➕ Add Sentence
+            </button>
+          </div>
+
+          <!-- Quick Difficulty Preset Loader -->
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-2">Load Sample Sentence Set by Level:</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="loadSentencePresets('easy')" class="py-1.5 px-2 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 font-bold text-xs">
+                EASY (3–4w)
+              </button>
+              <button onclick="loadSentencePresets('medium')" class="py-1.5 px-2 rounded-lg bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-amber-200 font-bold text-xs">
+                MEDIUM (5–7w)
+              </button>
+              <button onclick="loadSentencePresets('challenging')" class="py-1.5 px-2 rounded-lg bg-rose-900/60 hover:bg-rose-800 border border-rose-500/40 text-rose-200 font-bold text-xs">
+                HARD (8–12w)
+              </button>
+            </div>
+          </div>
+
+          <!-- Sentences List -->
+          <div id="workshop-sentence-list" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right Column: Selected Sentence & Word Cards Editor -->
+        <div class="lg:col-span-7 space-y-4">
+          <div id="sentence-editor-detail">
+            <label class="block text-sm font-bold text-emerald-300 mb-1">Target English Sentence:</label>
+            <div class="flex gap-2">
+              <input type="text" id="input-target-sentence" placeholder="e.g., I like eating pizza." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-base focus:outline-none focus:border-emerald-400" oninput="onTargetSentenceInput(this.value)" />
+              <button onclick="reparseCurrentSentence()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shrink-0">
+                ⚡ Auto-Split
+              </button>
+            </div>
+
+            <!-- Punctuation & Hint Options -->
+            <div class="flex flex-wrap items-center gap-4 mt-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-sm">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="chk-separate-punct" onchange="togglePunctuationMode(this.checked)" class="w-4 h-4 accent-emerald-400" />
+                <span>Separate punctuation as its own clue card</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="chk-show-hint" onchange="appState.settings.showHint = this.checked" class="w-4 h-4 accent-amber-400" />
+                <span>Enable <strong>SHOW HINT</strong> button for students</span>
+              </label>
+            </div>
+
+            <!-- Individual Word Clues Editor -->
+            <div class="mt-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-bold text-amber-300">Individual Hidden Word Cards (Hiding & Target Order):</span>
+                <button onclick="addWordCardToSentence()" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs">
+                  ➕ Add Word Card
+                </button>
+              </div>
+              <div id="sentence-word-cards-editor" class="flex flex-wrap gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 min-h-[72px]"></div>
+            </div>
+
+            <!-- Live Sentence Preview -->
+            <div class="mt-4 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+              <div class="text-xs font-bold uppercase text-emerald-300 mb-1">Target Sequence Preview:</div>
+              <div id="sentence-preview-readout" class="font-display font-bold text-xl text-white"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: VISUAL OBJECT POSITION EDITOR -->
+    <div id="wpanel-positions" class="hidden bg-slate-900/90 border border-slate-700 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-display font-bold text-xl text-cyan-300">Visual Clue Position & Size Editor</h3>
+          <p class="text-xs sm:text-sm text-slate-300">Drag clues to hide them around the scene. Drag the yellow corner handle to resize.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="editor-target-selector" onchange="renderPositionEditor()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold text-sm">
+            <option value="picture">Picture Detective Clues</option>
+          </select>
+          <button onclick="resetCurrentEditorPositions()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm">
+            🔄 RESET POSITIONS
+          </button>
+          <button onclick="saveAllSettings()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm">
+            💾 SAVE POSITIONS & SETTINGS
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Stage -->
+      <div id="position-editor-stage"></div>
+    </div>
+
+    <!-- TAB 4: FLASHLIGHT, BACKGROUNDS, SPEAKING & TEAMS -->
+    <div id="wpanel-settings" class="hidden bg-slate-900/90 border border-slate-700 rounded-2xl p-4 sm:p-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Difficulty & Flashlight Physics -->
+        <div class="space-y-4 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+          <h3 class="font-display font-bold text-xl text-amber-300">🔦 Flashlight & Difficulty</h3>
+
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-2">Quick Difficulty Preset:</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="applyDifficultyPreset('easy')" id="diff-btn-easy" class="py-2 rounded-xl font-bold text-sm border border-slate-700 bg-slate-800">EASY</button>
+              <button onclick="applyDifficultyPreset('medium')" id="diff-btn-medium" class="py-2 rounded-xl font-bold text-sm border border-amber-400 bg-amber-400 text-slate-950">MEDIUM</button>
+              <button onclick="applyDifficultyPreset('hard')" id="diff-btn-hard" class="py-2 rounded-xl font-bold text-sm border border-slate-700 bg-slate-800">HARD</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-bold mb-1">
+              <span>Spotlight Size (Radius)</span>
+              <span id="val-spotlight-size" class="text-amber-300">110 px</span>
+            </div>
+            <input type="range" id="slider-spotlight-size" min="55" max="210" value="110" oninput="updateFlashlightSetting('radius', this.value)" class="w-full accent-amber-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-bold mb-1">
+              <span>Spotlight Brightness / Glow</span>
+              <span id="val-spotlight-brightness" class="text-amber-300">85%</span>
+            </div>
+            <input type="range" id="slider-spotlight-brightness" min="20" max="100" value="85" oninput="updateFlashlightSetting('brightness', this.value)" class="w-full accent-amber-400" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-bold mb-1">
+              <span>Background Darkness</span>
+              <span id="val-bg-darkness" class="text-amber-300">94%</span>
+            </div>
+            <input type="range" id="slider-bg-darkness" min="65" max="99" value="94" oninput="updateFlashlightSetting('darkness', this.value)" class="w-full accent-amber-400" />
+          </div>
+
+          <!-- Audio Toggles -->
+          <div class="pt-2 border-t border-slate-800 flex flex-wrap gap-4">
+            <label class="flex items-center gap-2 cursor-pointer font-bold text-sm">
+              <input type="checkbox" id="chk-sfx" checked onchange="appState.settings.sfx = this.checked" class="w-4 h-4 accent-emerald-400" />
+              <span>🔊 Sound Effects ON</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer font-bold text-sm">
+              <input type="checkbox" id="chk-bgm" onchange="toggleBGMSetting(this.checked)" class="w-4 h-4 accent-cyan-400" />
+              <span>🎵 Background Music ON</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Backgrounds, Speaking Challenges & Team Mode -->
+        <div class="space-y-4">
+          <!-- Background Upload -->
+          <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+            <h3 class="font-display font-bold text-xl text-cyan-300 mb-2">🏞️ Scene Backgrounds</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+                <div class="font-bold text-amber-200 mb-2">Picture Mode Scene</div>
+                <label class="block text-center py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer mb-1.5">
+                  📁 Upload Custom Image
+                  <input type="file" accept="image/*" class="hidden" onchange="uploadBackgroundImage('picture', event)" />
+                </label>
+                <button onclick="resetBackgroundImage('picture')" class="w-full py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">
+                  Use Mystery Mansion Default
+                </button>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+                <div class="font-bold text-emerald-200 mb-2">Sentence Mode Scene</div>
+                <label class="block text-center py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer mb-1.5">
+                  📁 Upload Custom Image
+                  <input type="file" accept="image/*" class="hidden" onchange="uploadBackgroundImage('sentence', event)" />
+                </label>
+                <button onclick="resetBackgroundImage('sentence')" class="w-full py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">
+                  Use Mystery Mansion Default
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Speaking Challenges -->
+          <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+            <h3 class="font-display font-bold text-xl text-purple-300 mb-2">🗣️ Vocabulary Speaking Challenge</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Picture Mode Challenge:</label>
+                <select id="sel-pic-speaking" onchange="appState.settings.picSpeakingLevel = Number(this.value)" class="w-full p-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                  <option value="0">Off (No Prompt)</option>
+                  <option value="1">Level 1: Say the word</option>
+                  <option value="2">Level 2: Spell the word</option>
+                  <option value="3">Level 3: Use in a sentence</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Sentence Mode Challenge:</label>
+                <select id="sel-sent-speaking" onchange="appState.settings.sentSpeakingLevel = Number(this.value)" class="w-full p-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                  <option value="0">Off (No Prompt)</option>
+                  <option value="1">Level 1: Read the sentence</option>
+                  <option value="2">Level 2: Identify subject & verb</option>
+                  <option value="3">Level 3: Explain the meaning</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Team Mode Config -->
+          <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-display font-bold text-xl text-emerald-300">👥 Classroom Mode</h3>
+              <div class="flex rounded-xl overflow-hidden border border-slate-700 text-xs font-bold">
+                <button onclick="setTeamMode(false)" id="btn-mode-solo" class="px-3 py-1.5 bg-amber-400 text-slate-950">SOLO MODE</button>
+                <button onclick="setTeamMode(true)" id="btn-mode-team" class="px-3 py-1.5 bg-slate-800 text-slate-300">TEAM MODE</button>
+              </div>
+            </div>
+
+            <div id="team-names-config" class="hidden space-y-2 mt-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-amber-300 w-16">Team 1:</span>
+                <input type="text" id="team-name-0" value="TEAM A" oninput="appState.teams[0].name = this.value" class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold" />
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-cyan-300 w-16">Team 2:</span>
+                <input type="text" id="team-name-1" value="TEAM B" oninput="appState.teams[1].name = this.value" class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold" />
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-emerald-300 w-16">Team 3:</span>
+                <input type="text" id="team-name-2" value="TEAM C (Optional)" placeholder="Leave blank for 2 teams" oninput="appState.teams[2].name = this.value" class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /* ==========================================================================
+       1. BUILT-IN SVG DATA URL ASSETS (100% OFFLINE & EXPORTABLE BASE64)
+       ========================================================================== */
+    function svgToDataUrl(svgString) {
+      return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString.trim())));
+    }
+
+    const DEFAULT_BACKGROUND_SVG = svgToDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+        <defs>
+          <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1e1b4b"/>
+            <stop offset="100%" stop-color="#312e81"/>
+          </linearGradient>
+          <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#451a03"/>
+            <stop offset="100%" stop-color="#290f02"/>
+          </linearGradient>
+        </defs>
+        <!-- Study Wall -->
+        <rect width="1280" height="520" fill="url(#wall)"/>
+        <!-- Wainscoting -->
+        <rect y="390" width="1280" height="130" fill="#1e153b" stroke="#4338ca" stroke-width="3"/>
+        <!-- Wooden Floor -->
+        <rect y="520" width="1280" height="200" fill="url(#floor)"/>
+        <line x1="0" y1="565" x2="1280" y2="565" stroke="#1c0a00" stroke-width="3"/>
+        <line x1="0" y1="620" x2="1280" y2="620" stroke="#1c0a00" stroke-width="3"/>
+        <line x1="0" y1="675" x2="1280" y2="675" stroke="#1c0a00" stroke-width="3"/>
+        <!-- Night Window with Moon -->
+        <rect x="520" y="75" width="240" height="260" rx="14" fill="#090d24" stroke="#78350f" stroke-width="14"/>
+        <circle cx="695" cy="145" r="34" fill="#fef08a"/>
+        <circle cx="680" cy="136" r="30" fill="#090d24"/>
+        <circle cx="575" cy="125" r="3" fill="#fff"/>
+        <circle cx="615" cy="175" r="2.5" fill="#fff"/>
+        <circle cx="565" cy="220" r="3" fill="#fff"/>
+        <line x1="640" y1="75" x2="640" y2="335" stroke="#78350f" stroke-width="10"/>
+        <line x1="520" y1="205" x2="760" y2="205" stroke="#78350f" stroke-width="10"/>
+        <!-- Bookshelf Left -->
+        <rect x="85" y="120" width="260" height="400" rx="8" fill="#5c2d16" stroke="#290f02" stroke-width="6"/>
+        <rect x="102" y="140" width="226" height="105" fill="#3a1a0b"/>
+        <rect x="102" y="265" width="226" height="105" fill="#3a1a0b"/>
+        <rect x="102" y="390" width="226" height="105" fill="#3a1a0b"/>
+        <!-- Colorful Books -->
+        <rect x="115" y="165" width="24" height="80" rx="3" fill="#dc2626"/>
+        <rect x="142" y="172" width="22" height="73" rx="3" fill="#2563eb"/>
+        <rect x="167" y="160" width="28" height="85" rx="3" fill="#16a34a"/>
+        <rect x="255" y="170" width="26" height="75" rx="3" fill="#d97706"/>
+        <rect x="120" y="290" width="26" height="80" rx="3" fill="#9333ea"/>
+        <rect x="150" y="295" width="22" height="75" rx="3" fill="#eab308"/>
+        <rect x="275" y="285" width="28" height="85" rx="3" fill="#0891b2"/>
+        <!-- Desk & Globe Right -->
+        <rect x="875" y="380" width="320" height="145" rx="8" fill="#78350f" stroke="#290f02" stroke-width="6"/>
+        <rect x="860" y="365" width="350" height="22" rx="6" fill="#92400e"/>
+        <!-- Framed Map on Wall -->
+        <rect x="910" y="120" width="230" height="165" rx="10" fill="#fef3c7" stroke="#92400e" stroke-width="12"/>
+        <path d="M940 165 Q 995 140, 1030 185 T 1110 175" fill="none" stroke="#d97706" stroke-width="5" stroke-dasharray="8 6"/>
+        <circle cx="1110" cy="175" r="8" fill="#dc2626"/>
+        <!-- Cozy Rug -->
+        <ellipse cx="640" cy="625" rx="340" ry="58" fill="#7f1d1d" stroke="#fbbf24" stroke-width="5"/>
+        <ellipse cx="640" cy="625" rx="310" ry="44" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="12 8"/>
+      </svg>
+    `);
+
+    const FOOD_PRESETS_DATA = [
+      {
+        name: 'Apple',
+        x: 16, y: 32, size: 78,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M60 32 C42 22, 20 35, 22 64 C24 92, 44 106, 60 102 C76 106, 96 92, 98 64 C100 35, 78 22, 60 32Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/><path d="M60 32 C60 18, 68 12, 74 10" stroke="#78350f" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M62 22 C74 12, 90 16, 88 28 C78 32, 66 28, 62 22Z" fill="#22c55e" stroke="#14532d" stroke-width="3"/><ellipse cx="40" cy="52" rx="7" ry="13" transform="rotate(-20 40 52)" fill="#fca5a5" opacity="0.75"/></svg>`)
+      },
+      {
+        name: 'Banana',
+        x: 36, y: 74, size: 84,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M26 84 C45 104, 88 94, 98 42 C100 32, 94 24, 88 28 C82 64, 52 78, 22 72 C16 71, 18 78, 26 84Z" fill="#facc15" stroke="#854d0e" stroke-width="4"/><path d="M22 72 L16 75 L20 81" fill="#78350f"/><path d="M90 27 L94 20 L99 24" fill="#78350f"/><path d="M34 78 C56 84, 80 72, 89 44" stroke="#fef08a" stroke-width="4" stroke-linecap="round" fill="none"/></svg>`)
+      },
+      {
+        name: 'Pizza',
+        x: 52, y: 45, size: 82,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><polygon points="60,16 102,96 18,96" fill="#facc15" stroke="#92400e" stroke-width="4" stroke-linejoin="round"/><path d="M16 94 Q 60 108 104 94 L 98 84 Q 60 96 22 84 Z" fill="#d97706" stroke="#78350f" stroke-width="3"/><circle cx="60" cy="52" r="8" fill="#dc2626"/><circle cx="46" cy="76" r="8" fill="#dc2626"/><circle cx="74" cy="76" r="8" fill="#dc2626"/><circle cx="60" cy="70" r="4" fill="#16a34a"/></svg>`)
+      },
+      {
+        name: 'Hamburger',
+        x: 82, y: 68, size: 82,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M22 54 C22 26, 98 26, 98 54 Z" fill="#f59e0b" stroke="#78350f" stroke-width="4"/><path d="M18 62 Q 32 54 46 62 T 74 62 T 102 62" stroke="#22c55e" stroke-width="7" stroke-linecap="round" fill="none"/><rect x="20" y="66" width="80" height="14" rx="7" fill="#78350f" stroke="#451a03" stroke-width="3"/><path d="M22 82 H98 C98 96, 22 96, 22 82 Z" fill="#f59e0b" stroke="#78350f" stroke-width="4"/><circle cx="46" cy="38" r="2.5" fill="#fef3c7"/><circle cx="62" cy="34" r="2.5" fill="#fef3c7"/><circle cx="76" cy="40" r="2.5" fill="#fef3c7"/></svg>`)
+      },
+      {
+        name: 'Ice cream',
+        x: 78, y: 26, size: 80,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><polygon points="42,62 78,62 60,110" fill="#d97706" stroke="#78350f" stroke-width="4" stroke-linejoin="round"/><circle cx="48" cy="50" r="18" fill="#f472b6" stroke="#831843" stroke-width="3"/><circle cx="72" cy="50" r="18" fill="#38bdf8" stroke="#0c4a6e" stroke-width="3"/><circle cx="60" cy="34" r="19" fill="#fef08a" stroke="#854d0e" stroke-width="3"/><circle cx="60" cy="14" r="6" fill="#ef4444"/></svg>`)
+      },
+      {
+        name: 'Carrot',
+        x: 24, y: 54, size: 78,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M78 36 C86 20, 98 18, 102 22 C96 28, 92 34, 84 40" stroke="#16a34a" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M74 32 C76 16, 86 12, 90 14" stroke="#22c55e" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M72 34 C86 48, 42 96, 22 100 C24 80, 58 20, 72 34Z" fill="#f97316" stroke="#9a3412" stroke-width="4"/><line x1="56" y1="48" x2="66" y2="56" stroke="#9a3412" stroke-width="3" stroke-linecap="round"/><line x1="42" y1="66" x2="50" y2="73" stroke="#9a3412" stroke-width="3" stroke-linecap="round"/></svg>`)
+      },
+      {
+        name: 'Cake',
+        x: 64, y: 80, size: 80,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect x="24" y="54" width="72" height="42" rx="8" fill="#fbcfe8" stroke="#831843" stroke-width="4"/><path d="M24 64 Q 36 74 48 64 T 72 64 T 96 64" stroke="#f43f5e" stroke-width="6" fill="none"/><rect x="56" y="30" width="8" height="24" rx="2" fill="#38bdf8" stroke="#0369a1" stroke-width="2"/><path d="M60 14 C66 22, 66 28, 60 30 C54 28, 54 22, 60 14Z" fill="#facc15"/></svg>`)
+      },
+      {
+        name: 'Strawberry',
+        x: 42, y: 24, size: 74,
+        image: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M32 42 C28 68, 48 98, 60 102 C72 98, 92 68, 88 42 C76 34, 44 34, 32 42Z" fill="#f43f5e" stroke="#881337" stroke-width="4"/><path d="M34 40 L48 28 L60 38 L72 28 L86 40 L60 46 Z" fill="#22c55e" stroke="#14532d" stroke-width="3"/><circle cx="50" cy="58" r="2.2" fill="#fef08a"/><circle cx="70" cy="58" r="2.2" fill="#fef08a"/><circle cx="60" cy="72" r="2.2" fill="#fef08a"/><circle cx="48" cy="80" r="2.2" fill="#fef08a"/><circle cx="72" cy="80" r="2.2" fill="#fef08a"/></svg>`)
+      }
+    ];
+
+    const SAMPLE_SENTENCE_SETS = {
+      easy: [
+        "I like eating pizza.",
+        "The cat is sleeping.",
+        "She has a red apple."
+      ],
+      medium: [
+        "The clever detective uses a bright flashlight.",
+        "We are learning English words in class today.",
+        "My little brother likes eating sweet ice cream."
+      ],
+      challenging: [
+        "Every morning the curious detective searches the dark room for hidden clues.",
+        "Students work together in teams to build complete English sentences accurately."
+      ]
+    };
+
+    /* ==========================================================================
+       2. WEB AUDIO API SOUND & MUSIC ENGINE (ZERO EXTERNAL FILES)
+       ========================================================================== */
+    const SoundEngine = {
+      ctx: null,
+      bgmInterval: null,
+      bgmStep: 0,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      playTone(freq, type = 'sine', duration = 0.2, volume = 0.2, delay = 0) {
+        if (!appState.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+
+      click() {
+        this.playTone(520, 'triangle', 0.08, 0.15);
+      },
+
+      countdown(isGo = false) {
+        if (isGo) {
+          this.playTone(587.33, 'triangle', 0.15, 0.25, 0);
+          this.playTone(880, 'triangle', 0.35, 0.28, 0.12);
+        } else {
+          this.playTone(440, 'sine', 0.18, 0.2);
+        }
+      },
+
+      discovery() {
+        // Cheerful sparkle arpeggio
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'triangle', 0.25, 0.22, idx * 0.07);
+        });
+      },
+
+      error() {
+        this.playTone(210, 'sawtooth', 0.22, 0.18, 0);
+        this.playTone(175, 'sawtooth', 0.28, 0.18, 0.15);
+      },
+
+      victory() {
+        const fanfare = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        fanfare.forEach((freq, i) => {
+          this.playTone(freq, 'triangle', 0.32, 0.25, times[i]);
+        });
+      },
+
+      startBGM() {
+        this.stopBGM();
+        if (!appState.settings.bgm) return;
+        this.init();
+        // Sneaky detective walking bassline (D minor mystery groove)
+        const bassNotes = [146.83, 174.61, 220.00, 174.61, 146.83, 130.81, 110.00, 130.81];
+        this.bgmStep = 0;
+        this.bgmInterval = setInterval(() => {
+          if (!appState.settings.bgm || !this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const freq = bassNotes[this.bgmStep % bassNotes.length];
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.38);
+          this.bgmStep++;
+        }, 460);
+      },
+
+      stopBGM() {
+        if (this.bgmInterval) {
+          clearInterval(this.bgmInterval);
+          this.bgmInterval = null;
+        }
+      }
+    };
+
+    /* ==========================================================================
+       3. APPLICATION STATE & STORAGE MANAGEMENT
+       ========================================================================== */
+    const STORAGE_KEY = 'spot_it_detective_mission_v1';
+
+    function createDefaultState() {
+      return {
+        pictureClues: FOOD_PRESETS_DATA.map((item, idx) => ({
+          id: 'pic_' + (idx + 1),
+          name: item.name,
+          image: item.image,
+          x: item.x, // percentage 0..100
+          y: item.y, // percentage 0..100
+          size: item.size // base width in px at 1000px reference width
+        })),
+        pictureBackground: DEFAULT_BACKGROUND_SVG,
+        sentenceBackground: DEFAULT_BACKGROUND_SVG,
+        sentences: [
+          buildSentenceObject("I like eating pizza.", false),
+          buildSentenceObject("The detective has a flashlight.", false),
+          buildSentenceObject("We love learning English.", false)
+        ],
+        selectedSentenceIndex: 0,
+        settings: {
+          difficulty: 'medium',
+          radius: 110,        // spotlight radius in reference px (at 1000px stage width)
+          brightness: 85,     // 20..100
+          darkness: 94,       // 65..99
+          sfx: true,
+          bgm: false,
+          separatePunctuation: false,
+          showHint: true,
+          picSpeakingLevel: 1,
+          sentSpeakingLevel: 1,
+          teamMode: false
+        },
+        teams: [
+          { name: 'TEAM A', score: 0, clues: 0, sentences: 0 },
+          { name: 'TEAM B', score: 0, clues: 0, sentences: 0 },
+          { name: '', score: 0, clues: 0, sentences: 0 }
+        ]
+      };
+    }
+
+    function splitSentenceIntoTokens(rawSentence, separatePunct) {
+      const cleaned = rawSentence.trim().replace(/\s+/g, ' ');
+      if (!cleaned) return [];
+      if (separatePunct) {
+        // Split words and trailing/standalone punctuation marks
+        const matches = cleaned.match(/[\w']+|[.,!?;:]/g);
+        return matches || [cleaned];
+      } else {
+        return cleaned.split(' ');
+      }
+    }
+
+    function buildSentenceObject(text, separatePunct = false) {
+      const tokens = splitSentenceIntoTokens(text, separatePunct);
+      const positions = generateDistributedPositions(tokens.length);
+      return {
+        id: 'sent_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text: text.trim(),
+        words: tokens.map((w, i) => ({
+          id: 'w_' + i + '_' + Math.random().toString(36).slice(2, 6),
+          text: w,
+          x: positions[i].x,
+          y: positions[i].y,
+          size: 92
+        }))
+      };
+    }
+
+    function generateDistributedPositions(count) {
+      const coords = [];
+      const cols = Math.ceil(Math.sqrt(count * 1.6));
+      const rows = Math.ceil(count / cols);
+      for (let i = 0; i < count; i++) {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const x = 14 + ((c + 0.5) / cols) * 72 + ((i % 2 === 0 ? -3 : 3));
+        const y = 18 + ((r + 0.5) / rows) * 64 + ((i % 3 === 0 ? 3 : -2));
+        coords.push({
+          x: Math.max(10, Math.min(90, Math.round(x))),
+          y: Math.max(14, Math.min(86, Math.round(y)))
+        });
+      }
+      return coords;
+    }
+
+    let appState = createDefaultState();
+
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.pictureClues) && Array.isArray(parsed.sentences)) {
+            appState = {
+              ...createDefaultState(),
+              ...parsed,
+              settings: { ...createDefaultState().settings, ...(parsed.settings || {}) }
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      updateTitleStatusPill();
+    }
+
+    function saveAllSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        showToast('✅ All settings, clues & positions saved!', 'success');
+        updateTitleStatusPill();
+      } catch (e) {
+        showToast('⚠️ Storage full! Try smaller uploaded images or Export JSON.', 'error');
+      }
+    }
+
+    function updateTitleStatusPill() {
+      const pill = document.getElementById('title-status-pill');
+      if (!pill) return;
+      const modeText = appState.settings.teamMode ? '👥 Team Mode' : '🕵️ Solo Mode';
+      const diffText = appState.settings.difficulty.toUpperCase();
+      pill.textContent = `${modeText} • Difficulty: ${diffText} • ${appState.pictureClues.length} Pictures • ${appState.sentences.length} Sentences Ready`;
+    }
+
+    /* ==========================================================================
+       4. UI NAVIGATION & STARFIELD INITIALIZATION
+       ========================================================================== */
+    function initStarfield() {
+      const container = document.getElementById('starfield');
+      container.innerHTML = '';
+      for (let i = 0; i < 45; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        const size = Math.random() * 3.5 + 1.5;
+        star.style.width = size + 'px';
+        star.style.height = size + 'px';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.setProperty('--dur', (Math.random() * 3 + 2) + 's');
+        star.style.animationDelay = (Math.random() * 3) + 's';
+        container.appendChild(star);
+      }
+    }
+
+    function showScreen(screenId) {
+      ['screen-title', 'screen-game', 'screen-complete', 'screen-howto', 'screen-workshop'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function returnToTitle() {
+      SoundEngine.click();
+      stopGameLoops();
+      showScreen('screen-title');
+      updateTitleStatusPill();
+    }
+
+    function hideModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-500 text-slate-950 border-emerald-200'
+        : type === 'error'
+        ? 'bg-rose-600 text-white border-rose-300'
+        : 'bg-amber-400 text-slate-950 border-amber-200';
+      el.className = `px-5 py-2.5 rounded-2xl font-bold text-sm sm:text-base shadow-2xl border-2 animate-pop ${colors}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function toggleFullScreen() {
+      SoundEngine.click();
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('Fullscreen blocked by browser frame.', 'info');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function openHowToPlay() {
+      SoundEngine.click();
+      showScreen('screen-howto');
+      switchHowToTab('picture');
+    }
+
+    function switchHowToTab(mode) {
+      SoundEngine.click();
+      const isPic = mode === 'picture';
+      document.getElementById('tab-howto-pic').className = `flex-1 py-3 rounded-xl font-display font-bold text-lg ${isPic ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`;
+      document.getElementById('tab-howto-sent').className = `flex-1 py-3 rounded-xl font-display font-bold text-lg ${!isPic ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`;
+      document.getElementById('howto-content-picture').classList.toggle('hidden', !isPic);
+      document.getElementById('howto-content-sentence').classList.toggle('hidden', isPic);
+    }
+
+    /* ==========================================================================
+       5. RUNTIME GAME STATE & REAL FLASHLIGHT GEOMETRIC ENGINE
+       ========================================================================== */
+    const runtime = {
+      mode: 'picture',         // 'picture' | 'sentence'
+      active: false,           // true after 3-2-1-GO countdown
+      paused: false,           // true while modal is open
+      score: 0,
+      startTime: 0,
+      elapsedSeconds: 0,
+      timerInterval: null,
+      rafId: null,
+
+      // Exact Flashlight Coordinates in Stage Pixel Space
+      fx: -999,
+      fy: -999,
+      radius: 110,
+
+      // Picture Mode tracking
+      clues: [],               // Active clues in scene
+      discoveredPictures: [],
+
+      // Sentence Mode tracking
+      sentenceIdx: 0,
+      collectedWords: [],      // Words found via flashlight
+      placedSlots: [],         // Array of word objects or null
+      completedSentences: [],
+      hintRevealIndex: 0,
+
+      // Team Mode runtime
+      activeTeamIdx: 0,
+      teams: []
+    };
+
+    function startGame(mode) {
+      SoundEngine.click();
+      if (mode === 'picture' && appState.pictureClues.length === 0) {
+        showToast('Please add at least 1 picture clue in Teacher Settings!', 'error');
+        return;
+      }
+      if (mode === 'sentence' && appState.sentences.length === 0) {
+        showToast('Please add at least 1 sentence in Teacher Settings!', 'error');
+        return;
+      }
+
+      stopGameLoops();
+      runtime.mode = mode;
+      runtime.active = false;
+      runtime.paused = false;
+      runtime.score = 0;
+      runtime.elapsedSeconds = 0;
+      runtime.discoveredPictures = [];
+      runtime.completedSentences = [];
+      runtime.sentenceIdx = 0;
+      runtime.activeTeamIdx = 0;
+
+      // Clone active teams (filter out blank 3rd team if empty)
+      runtime.teams = appState.teams
+        .filter((t, i) => i < 2 || (t.name && t.name.trim() !== '' && !t.name.includes('(Optional)')))
+        .map(t => ({ name: t.name.trim() || `TEAM ${t}`, score: 0, clues: 0, sentences: 0 }));
+
+      showScreen('screen-game');
+      setupStageScene();
+      updateHUD();
+      runCountdownThenStart();
+    }
+
+    function restartCurrentMode() {
+      startGame(runtime.mode);
+    }
+
+    function confirmEndGame() {
+      SoundEngine.click();
+      document.getElementById('modal-confirm-end').classList.remove('hidden');
+    }
+
+    function stopGameLoops() {
+      runtime.active = false;
+      if (runtime.timerInterval) clearInterval(runtime.timerInterval);
+      if (runtime.rafId) cancelAnimationFrame(runtime.rafId);
+      SoundEngine.stopBGM();
+    }
+
+    function setupStageScene() {
+      const stage = document.getElementById('game-stage');
+      const cluesLayer = document.getElementById('clues-layer');
+      const workspace = document.getElementById('sentence-workspace');
+      cluesLayer.innerHTML = '';
+
+      // Set background
+      const bg = runtime.mode === 'picture' ? appState.pictureBackground : appState.sentenceBackground;
+      stage.style.backgroundImage = `url("${bg}")`;
+
+      // Scale factor relative to 1000px reference width
+      const rect = stage.getBoundingClientRect();
+      const scale = Math.max(0.45, rect.width / 1000);
+      runtime.radius = appState.settings.radius * scale;
+
+      // Center flashlight initially
+      runtime.fx = rect.width / 2;
+      runtime.fy = rect.height / 2;
+
+      if (runtime.mode === 'picture') {
+        workspace.classList.add('hidden');
+        document.getElementById('hud-mode-badge').textContent = '🖼️ PICTURE DETECTIVE';
+        document.getElementById('hud-mode-badge').className = 'px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm sm:text-base';
+
+        runtime.clues = appState.pictureClues.map(c => ({
+          ...c,
+          collected: false,
+          domEl: null
+        }));
+
+        runtime.clues.forEach(clue => {
+          const el = document.createElement('div');
+          el.className = 'scene-clue';
+          el.style.left = clue.x + '%';
+          el.style.top = clue.y + '%';
+          const scaledW = Math.round(clue.size * scale);
+          el.style.width = scaledW + 'px';
+
+          const img = document.createElement('img');
+          img.src = clue.image;
+          img.alt = 'Hidden Clue';
+          img.className = 'w-full h-auto block pointer-events-none';
+          el.appendChild(img);
+
+          cluesLayer.appendChild(el);
+          clue.domEl = el;
+        });
+      } else {
+        workspace.classList.remove('hidden');
+        document.getElementById('hud-mode-badge').textContent = '📝 SENTENCE DETECTIVE';
+        document.getElementById('hud-mode-badge').className = 'px-3 py-1 rounded-xl bg-emerald-400 text-slate-950 font-display font-bold text-sm sm:text-base';
+
+        const currentSentence = appState.sentences[runtime.sentenceIdx];
+        runtime.collectedWords = [];
+        runtime.placedSlots = new Array(currentSentence.words.length).fill(null);
+        runtime.hintRevealIndex = 0;
+
+        document.getElementById('btn-show-hint').classList.toggle('hidden', !appState.settings.showHint);
+        document.getElementById('sentence-hint-banner').classList.add('hidden');
+
+        runtime.clues = currentSentence.words.map((w, idx) => ({
+          ...w,
+          wordIndex: idx,
+          collected: false,
+          domEl: null
+        }));
+
+        runtime.clues.forEach(clue => {
+          const el = document.createElement('div');
+          el.className = 'scene-clue word-clue-card';
+          el.style.left = clue.x + '%';
+          el.style.top = clue.y + '%';
+          const fontSize = Math.max(14, Math.round((clue.size / 92) * 22 * scale));
+          el.style.fontSize = fontSize + 'px';
+          el.textContent = clue.text;
+
+          cluesLayer.appendChild(el);
+          clue.domEl = el;
+        });
+
+        renderSentenceWorkspace();
+      }
+
+      resizeAndRenderFlashlight();
+    }
+
+    function runCountdownThenStart() {
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-number');
+      overlay.classList.remove('hidden');
+
+      const steps = ['3', '2', '1', 'GO!'];
+      let stepIdx = 0;
+
+      function nextStep() {
+        if (stepIdx >= steps.length) {
+          overlay.classList.add('hidden');
+          runtime.active = true;
+          runtime.startTime = Date.now();
+          startTimer();
+          if (appState.settings.bgm) SoundEngine.startBGM();
+          startFlashlightRenderLoop();
+          return;
+        }
+        const label = steps[stepIdx];
+        numEl.textContent = label;
+        numEl.classList.remove('animate-pop');
+        void numEl.offsetWidth; // trigger reflow
+        numEl.classList.add('animate-pop');
+        SoundEngine.countdown(label === 'GO!');
+        stepIdx++;
+        setTimeout(nextStep, 680);
+      }
+
+      nextStep();
+    }
+
+    function startTimer() {
+      if (runtime.timerInterval) clearInterval(runtime.timerInterval);
+      runtime.timerInterval = setInterval(() => {
+        if (!runtime.active || runtime.paused) return;
+        runtime.elapsedSeconds++;
+        document.getElementById('hud-timer').textContent = formatTime(runtime.elapsedSeconds);
+      }, 1000);
+    }
+
+    function formatTime(secs) {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    /* ==========================================================================
+       6. STRICT FLASHLIGHT RENDERING & CIRCLE-TO-RECT COLLISION SYSTEM
+       ========================================================================== */
+    function getStageLocalCoords(clientX, clientY) {
+      const stage = document.getElementById('game-stage');
+      const rect = stage.getBoundingClientRect();
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        stageRect: rect
+      };
+    }
+
+    // Exact Circle-to-Rectangle Geometric Intersection Test
+    function circleRectIntersect(cx, cy, radius, rect) {
+      const closestX = Math.max(rect.left, Math.min(cx, rect.right));
+      const closestY = Math.max(rect.top, Math.min(cy, rect.bottom));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return (dx * dx + dy * dy) <= (radius * radius);
+    }
+
+    // Get Clue Bounding Box in Stage-Local Coordinates
+    function getClueStageRect(clue, stageRect) {
+      const r = clue.domEl.getBoundingClientRect();
+      return {
+        left: r.left - stageRect.left,
+        top: r.top - stageRect.top,
+        right: r.right - stageRect.left,
+        bottom: r.bottom - stageRect.top
+      };
+    }
+
+    // Update illumination glow on clues overlapping the real spotlight circle
+    function updateClueIllumination() {
+      if (!runtime.active || runtime.paused) return;
+      const stage = document.getElementById('game-stage');
+      const stageRect = stage.getBoundingClientRect();
+
+      runtime.clues.forEach(clue => {
+        if (clue.collected || !clue.domEl) return;
+        const cRect = getClueStageRect(clue, stageRect);
+        const isLit = circleRectIntersect(runtime.fx, runtime.fy, runtime.radius, cRect);
+        clue.domEl.classList.toggle('illuminated', isLit);
+      });
+    }
+
+    // Canvas Darkness & Spotlight Renderer
+    function resizeAndRenderFlashlight() {
+      const stage = document.getElementById('game-stage');
+      const canvas = document.getElementById('flashlight-canvas');
+      if (!stage || !canvas) return;
+
+      const rect = stage.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+        canvas.width = Math.round(rect.width);
+        canvas.height = Math.round(rect.height);
+        const scale = Math.max(0.45, rect.width / 1000);
+        runtime.radius = appState.settings.radius * scale;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Fill full darkness overlay
+      const darknessAlpha = appState.settings.darkness / 100;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(5, 8, 22, ${darknessAlpha})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Carve out circular flashlight aperture using destination-out
+      const r = runtime.radius;
+      const fx = runtime.fx;
+      const fy = runtime.fy;
+      const brightness = appState.settings.brightness / 100;
+
+      ctx.globalCompositeOperation = 'destination-out';
+      const cutGrad = ctx.createRadialGradient(fx, fy, r * 0.15, fx, fy, r);
+      cutGrad.addColorStop(0, `rgba(0, 0, 0, ${Math.min(1, brightness + 0.15)})`);
+      cutGrad.addColorStop(0.72, `rgba(0, 0, 0, ${brightness * 0.92})`);
+      cutGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cutGrad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. Add subtle warm yellow flashlight beam tint & rim
+      ctx.globalCompositeOperation = 'source-over';
+      const warmGrad = ctx.createRadialGradient(fx, fy, r * 0.1, fx, fy, r);
+      warmGrad.addColorStop(0, 'rgba(254, 240, 138, 0.12)');
+      warmGrad.addColorStop(0.78, 'rgba(251, 191, 36, 0.16)');
+      warmGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = warmGrad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle crisp beam ring to aid classroom projection visibility
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r * 0.98, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function startFlashlightRenderLoop() {
+      function loop() {
+        resizeAndRenderFlashlight();
+        updateClueIllumination();
+        runtime.rafId = requestAnimationFrame(loop);
+      }
+      if (runtime.rafId) cancelAnimationFrame(runtime.rafId);
+      runtime.rafId = requestAnimationFrame(loop);
+    }
+
+    // Pointer Events Handler on #game-stage (Mouse, Touchscreen & Smartboard)
+    function initStagePointerEvents() {
+      const stage = document.getElementById('game-stage');
+
+      stage.addEventListener('pointermove', (e) => {
+        if (!runtime.active || runtime.paused) return;
+        const { x, y } = getStageLocalCoords(e.clientX, e.clientY);
+        runtime.fx = x;
+        runtime.fy = y;
+      });
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (!runtime.active || runtime.paused) return;
+        e.preventDefault();
+        SoundEngine.init();
+
+        const { x: px, y: py, stageRect } = getStageLocalCoords(e.clientX, e.clientY);
+        // Update flashlight center immediately on tap (essential for touchscreens/smartboards!)
+        runtime.fx = px;
+        runtime.fy = py;
+        resizeAndRenderFlashlight();
+        updateClueIllumination();
+
+        // Check clues in reverse order (topmost visual clue first) — collect AT MOST ONE clue per tap
+        for (let i = runtime.clues.length - 1; i >= 0; i--) {
+          const clue = runtime.clues[i];
+          if (clue.collected || !clue.domEl) continue;
+
+          const cRect = getClueStageRect(clue, stageRect);
+
+          // Condition 1: Tap coordinate (px, py) is inside the clue's bounding box
+          const tapInsideClue = (px >= cRect.left && px <= cRect.right && py >= cRect.top && py <= cRect.bottom);
+
+          // Condition 2: Tap coordinate (px, py) is inside the flashlight spotlight circle
+          const distToCenter = Math.hypot(px - runtime.fx, py - runtime.fy);
+          const tapInsideBeam = distToCenter <= runtime.radius;
+
+          // Condition 3: Clue's bounding area overlaps the flashlight circle
+          const clueIlluminated = circleRectIntersect(runtime.fx, runtime.fy, runtime.radius, cRect);
+
+          if (tapInsideClue && tapInsideBeam && clueIlluminated) {
+            handleClueDiscovered(clue);
+            break; // Strictly prevent collecting multiple clues on one accidental tap
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('screen-game').classList.contains('hidden')) {
+          resizeAndRenderFlashlight();
+        }
+      });
+    }
+
+    /* ==========================================================================
+       7. PICTURE & WORD DISCOVERY FLOW
+       ========================================================================== */
+    function handleClueDiscovered(clue) {
+      clue.collected = true;
+      if (clue.domEl) {
+        clue.domEl.style.display = 'none';
+      }
+
+      SoundEngine.discovery();
+
+      if (runtime.mode === 'picture') {
+        runtime.discoveredPictures.push(clue);
+        if (!appState.settings.teamMode) {
+          runtime.score += 100;
+        }
+        updateHUD();
+        openPictureFlashcardModal(clue);
+      } else {
+        // Sentence Mode Word Discovery
+        runtime.collectedWords.push({
+          id: clue.id,
+          text: clue.text,
+          wordIndex: clue.wordIndex
+        });
+        if (!appState.settings.teamMode) {
+          runtime.score += 50;
+        }
+        updateHUD();
+        renderSentenceWorkspace();
+        openWordFoundModal(clue.text);
+      }
+    }
+
+    function openPictureFlashcardModal(clue) {
+      runtime.paused = true;
+      document.getElementById('flashcard-img').src = clue.image;
+      document.getElementById('flashcard-word').textContent = clue.name;
+
+      // Speaking Challenge
+      const spLevel = appState.settings.picSpeakingLevel;
+      const spBox = document.getElementById('flashcard-speaking-box');
+      if (spLevel === 0) {
+        spBox.classList.add('hidden');
+      } else {
+        spBox.classList.remove('hidden');
+        const prompts = {
+          1: `LEVEL 1: Say the word "${clue.name}" aloud!`,
+          2: `LEVEL 2: Spell "${clue.name}" letter by letter!`,
+          3: `LEVEL 3: Make a full English sentence using "${clue.name}"!`
+        };
+        document.getElementById('flashcard-speaking-prompt').textContent = prompts[spLevel];
+      }
+
+      // Team Award Buttons (Teacher awards points manually in Team Mode)
+      const teamAwardBox = document.getElementById('flashcard-team-award');
+      const teamBtns = document.getElementById('flashcard-team-buttons');
+      if (appState.settings.teamMode) {
+        teamAwardBox.classList.remove('hidden');
+        teamBtns.innerHTML = runtime.teams.map((t, idx) => `
+          <button onclick="awardTeamPoints(${idx}, 100, true, this)" class="btn-detective px-3.5 py-2 rounded-xl ${idx === runtime.activeTeamIdx ? 'bg-amber-400 text-slate-950 ring-2 ring-white' : 'bg-indigo-600 text-white'} font-bold text-sm">
+            +100 pts → ${escapeHTML(t.name)}
+          </button>
+        `).join('');
+      } else {
+        teamAwardBox.classList.add('hidden');
+      }
+
+      document.getElementById('modal-flashcard').classList.remove('hidden');
+    }
+
+    function closeFlashcardModal() {
+      SoundEngine.click();
+      hideModal('modal-flashcard');
+      runtime.paused = false;
+
+      if (runtime.discoveredPictures.length >= runtime.clues.length) {
+        finishGame();
+      }
+    }
+
+    function openWordFoundModal(wordText) {
+      runtime.paused = true;
+      document.getElementById('found-word-display').textContent = wordText;
+      document.getElementById('modal-word-found').classList.remove('hidden');
+    }
+
+    function closeWordFoundModal() {
+      SoundEngine.click();
+      hideModal('modal-word-found');
+      runtime.paused = false;
+    }
+
+    /* ==========================================================================
+       8. SENTENCE CONSTRUCTION WORKSPACE & VALIDATION
+       ========================================================================== */
+    let draggedWordObj = null;
+
+    function renderSentenceWorkspace() {
+      const slotsContainer = document.getElementById('sentence-slots');
+      const bankContainer = document.getElementById('collected-words-bank');
+      slotsContainer.innerHTML = '';
+      bankContainer.innerHTML = '';
+
+      // Render target slots
+      runtime.placedSlots.forEach((placedWord, slotIdx) => {
+        const slot = document.createElement('div');
+        slot.className = 'min-w-[82px] h-11 px-3 rounded-xl border-2 flex items-center justify-center font-display font-bold text-lg transition-all ' +
+          (placedWord
+            ? 'bg-emerald-400 text-slate-950 border-emerald-200 cursor-pointer shadow-md hover:bg-emerald-300'
+            : 'bg-slate-900/90 border-dashed border-slate-600 text-slate-500');
+
+        if (placedWord) {
+          slot.textContent = placedWord.text;
+          slot.title = 'Tap to return word to bank';
+          slot.onclick = () => {
+            SoundEngine.click();
+            runtime.placedSlots[slotIdx] = null;
+            renderSentenceWorkspace();
+          };
+        } else {
+          slot.textContent = slotIdx + 1;
+        }
+
+        // Drag-and-drop dropzone support
+        slot.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          slot.classList.add('ring-2', 'ring-amber-400');
+        });
+        slot.addEventListener('dragleave', () => {
+          slot.classList.remove('ring-2', 'ring-amber-400');
+        });
+        slot.addEventListener('drop', (e) => {
+          e.preventDefault();
+          slot.classList.remove('ring-2', 'ring-amber-400');
+          if (draggedWordObj) {
+            placeWordInSlot(draggedWordObj, slotIdx);
+            draggedWordObj = null;
+          }
+        });
+
+        slotsContainer.appendChild(slot);
+      });
+
+      // Render collected words not yet placed into slots
+      const placedIds = new Set(runtime.placedSlots.filter(Boolean).map(w => w.id));
+      const availableWords = runtime.collectedWords.filter(w => !placedIds.has(w.id));
+
+      if (runtime.collectedWords.length === 0) {
+        bankContainer.innerHTML = '<span class="text-slate-400 text-sm italic">Shine your flashlight on the scene above to find hidden words...</span>';
+      } else if (availableWords.length === 0) {
+        bankContainer.innerHTML = '<span class="text-emerald-300 text-sm font-bold">All collected words placed! Press CHECK SENTENCE when ready.</span>';
+      } else {
+        availableWords.forEach(wordObj => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.draggable = true;
+          card.className = 'btn-detective px-4 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-display font-bold text-lg border-2 border-amber-100 cursor-grab active:cursor-grabbing';
+          card.textContent = wordObj.text;
+
+          // Tap to auto-place in next empty slot (classroom smartboard friendly!)
+          card.onclick = () => {
+            SoundEngine.click();
+            const nextEmpty = runtime.placedSlots.findIndex(s => s === null);
+            if (nextEmpty !== -1) {
+              placeWordInSlot(wordObj, nextEmpty);
+            }
+          };
+
+          card.addEventListener('dragstart', () => {
+            draggedWordObj = wordObj;
+          });
+
+          bankContainer.appendChild(card);
+        });
+      }
+    }
+
+    function placeWordInSlot(wordObj, targetSlotIdx) {
+      // Remove if already in another slot
+      const prevIdx = runtime.placedSlots.findIndex(s => s && s.id === wordObj.id);
+      if (prevIdx !== -1) runtime.placedSlots[prevIdx] = null;
+      runtime.placedSlots[targetSlotIdx] = wordObj;
+      renderSentenceWorkspace();
+    }
+
+    function clearSentenceSlots() {
+      SoundEngine.click();
+      runtime.placedSlots = runtime.placedSlots.map(() => null);
+      document.getElementById('sentence-hint-banner').classList.add('hidden');
+      renderSentenceWorkspace();
+    }
+
+    function useSentenceHint() {
+      SoundEngine.click();
+      const targetWords = appState.sentences[runtime.sentenceIdx].words;
+      // Find first slot that is empty or incorrect
+      let mismatchIdx = 0;
+      for (let i = 0; i < targetWords.length; i++) {
+        if (!runtime.placedSlots[i] || runtime.placedSlots[i].text !== targetWords[i].text) {
+          mismatchIdx = i;
+          break;
+        }
+      }
+      const expectedWord = targetWords[mismatchIdx].text;
+      const banner = document.getElementById('sentence-hint-banner');
+      banner.textContent = `💡 Hint: Word #${mismatchIdx + 1} is "${expectedWord}"`;
+      banner.classList.remove('hidden');
+    }
+
+    function checkBuiltSentence() {
+      const targetSentenceObj = appState.sentences[runtime.sentenceIdx];
+      const targetWords = targetSentenceObj.words;
+
+      // Ensure all words are collected and placed
+      if (runtime.placedSlots.some(s => s === null)) {
+        SoundEngine.error();
+        showToast('Collect and place all words into the slots first!', 'error');
+        return;
+      }
+
+      let allCorrect = true;
+      const slotEls = document.getElementById('sentence-slots').children;
+
+      runtime.placedSlots.forEach((placed, idx) => {
+        const isMatch = placed.text === targetWords[idx].text;
+        if (!isMatch) {
+          allCorrect = false;
+          slotEls[idx].classList.remove('bg-emerald-400', 'text-slate-950');
+          slotEls[idx].classList.add('bg-rose-500', 'text-white', 'animate-shake');
+        }
+      });
+
+      if (allCorrect) {
+        SoundEngine.victory();
+        runtime.paused = true;
+        const fullDisplay = targetWords.map(w => w.text).join(' ').replace(/\s+([.,!?;:])/g, '$1');
+        runtime.completedSentences.push(fullDisplay);
+
+        if (!appState.settings.teamMode) {
+          runtime.score += 200;
+        }
+        updateHUD();
+
+        document.getElementById('completed-sentence-text').textContent = fullDisplay;
+
+        // Sentence Speaking Challenge
+        const spLevel = appState.settings.sentSpeakingLevel;
+        const spBox = document.getElementById('sentence-speaking-box');
+        if (spLevel === 0) {
+          spBox.classList.add('hidden');
+        } else {
+          spBox.classList.remove('hidden');
+          const prompts = {
+            1: 'LEVEL 1: Read the completed sentence aloud clearly!',
+            2: 'LEVEL 2: Identify the subject and the verb in this sentence!',
+            3: 'LEVEL 3: Explain the meaning of this sentence in your own words!'
+          };
+          document.getElementById('sentence-speaking-prompt').textContent = prompts[spLevel];
+        }
+
+        // Team Award Controls
+        const teamAwardBox = document.getElementById('sentence-team-award');
+        const teamBtns = document.getElementById('sentence-team-buttons');
+        if (appState.settings.teamMode) {
+          teamAwardBox.classList.remove('hidden');
+          teamBtns.innerHTML = runtime.teams.map((t, idx) => `
+            <button onclick="awardTeamPoints(${idx}, 200, false, this)" class="btn-detective px-3.5 py-2 rounded-xl ${idx === runtime.activeTeamIdx ? 'bg-emerald-400 text-slate-950 ring-2 ring-white' : 'bg-indigo-600 text-white'} font-bold text-sm">
+              +200 pts → ${escapeHTML(t.name)}
+            </button>
+          `).join('');
+        } else {
+          teamAwardBox.classList.add('hidden');
+        }
+
+        document.getElementById('modal-sentence-success').classList.remove('hidden');
+      } else {
+        SoundEngine.error();
+        showToast('NOT QUITE! TRY AGAIN! Red words are in the wrong spot.', 'error');
+      }
+    }
+
+    function advanceToNextSentence() {
+      SoundEngine.click();
+      hideModal('modal-sentence-success');
+      runtime.paused = false;
+      runtime.sentenceIdx++;
+
+      if (runtime.sentenceIdx >= appState.sentences.length) {
+        finishGame();
+      } else {
+        setupStageScene();
+        updateHUD();
+        showToast(`Next Sentence (${runtime.sentenceIdx + 1} / ${appState.sentences.length})!`, 'info');
+      }
+    }
+
+    /* ==========================================================================
+       9. HUD, TEAM SCORING & COMPLETION SUMMARY
+       ========================================================================== */
+    function updateHUD() {
+      const progressEl = document.getElementById('hud-progress');
+      if (runtime.mode === 'picture') {
+        progressEl.textContent = `PICTURES FOUND: ${runtime.discoveredPictures.length} / ${runtime.clues.length}`;
+      } else {
+        progressEl.textContent = `SENTENCES COMPLETED: ${runtime.completedSentences.length} / ${appState.sentences.length}`;
+      }
+
+      const sb = document.getElementById('hud-scoreboard');
+      const switchBtn = document.getElementById('btn-switch-team');
+
+      if (appState.settings.teamMode) {
+        switchBtn.classList.remove('hidden');
+        sb.innerHTML = runtime.teams.map((t, idx) => {
+          const isTurn = idx === runtime.activeTeamIdx;
+          return `
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-xl border ${isTurn ? 'bg-amber-400 text-slate-950 border-white font-black scale-105' : 'bg-slate-800 text-slate-200 border-slate-700 font-bold'} text-xs sm:text-sm transition-all">
+              <span>${isTurn ? '🔦' : ''} ${escapeHTML(t.name)}:</span>
+              <span>${t.score}</span>
+              <button onclick="manualBonusPoint(${idx})" title="Award +50 Bonus Point" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-xs hover:bg-emerald-400">+50</button>
+            </div>
+          `;
+        }).join('');
+      } else {
+        switchBtn.classList.add('hidden');
+        sb.innerHTML = `
+          <div class="px-4 py-1 rounded-xl bg-indigo-950 border border-indigo-400/50 font-display font-bold text-base sm:text-lg text-amber-300">
+            ⭐ SCORE: ${runtime.score}
+          </div>
+        `;
+      }
+    }
+
+    function cycleActiveTeam() {
+      SoundEngine.click();
+      runtime.activeTeamIdx = (runtime.activeTeamIdx + 1) % runtime.teams.length;
+      updateHUD();
+      showToast(`🔦 Now playing: ${runtime.teams[runtime.activeTeamIdx].name}`, 'info');
+    }
+
+    function awardTeamPoints(teamIdx, pts, isClue, btnEl) {
+      SoundEngine.discovery();
+      runtime.teams[teamIdx].score += pts;
+      if (isClue) runtime.teams[teamIdx].clues++;
+      else runtime.teams[teamIdx].sentences++;
+      updateHUD();
+      if (btnEl) {
+        btnEl.textContent = `✅ Awarded +${pts}!`;
+        btnEl.disabled = true;
+        btnEl.classList.add('opacity-75');
+      }
+    }
+
+    function manualBonusPoint(teamIdx) {
+      SoundEngine.discovery();
+      runtime.teams[teamIdx].score += 50;
+      updateHUD();
+      showToast(`+50 Bonus Points to ${runtime.teams[teamIdx].name}!`, 'success');
+    }
+
+    function finishGame() {
+      stopGameLoops();
+      SoundEngine.victory();
+      showScreen('screen-complete');
+
+      const timeStr = formatTime(runtime.elapsedSeconds);
+      document.getElementById('stat-val-3').textContent = timeStr;
+
+      const totalTeamScore = runtime.teams.reduce((sum, t) => sum + t.score, 0);
+      document.getElementById('stat-val-2').textContent = appState.settings.teamMode ? totalTeamScore : runtime.score;
+
+      const teamBoard = document.getElementById('complete-team-board');
+      if (appState.settings.teamMode) {
+        teamBoard.classList.remove('hidden');
+        const sorted = [...runtime.teams].sort((a, b) => b.score - a.score);
+        document.getElementById('complete-team-list').innerHTML = sorted.map((t, i) => `
+          <div class="p-3 rounded-xl ${i === 0 ? 'bg-amber-400/20 border-2 border-amber-400' : 'bg-slate-900 border border-slate-700'}">
+            <div class="font-display font-bold text-lg text-white">${i === 0 ? '👑 ' : ''}${escapeHTML(t.name)}</div>
+            <div class="font-display font-black text-2xl text-amber-300">${t.score} pts</div>
+            <div class="text-xs text-slate-300">Clues: ${t.clues} • Sentences: ${t.sentences}</div>
+          </div>
+        `).join('');
+      } else {
+        teamBoard.classList.add('hidden');
+      }
+
+      const reviewContainer = document.getElementById('complete-review-items');
+      if (runtime.mode === 'picture') {
+        document.getElementById('stat-label-1').textContent = 'PICTURES FOUND';
+        document.getElementById('stat-val-1').textContent = `${runtime.discoveredPictures.length} / ${runtime.clues.length}`;
+        document.getElementById('complete-review-title').textContent = '🖼️ COLLECTED VOCABULARY FLASHCARDS';
+        reviewContainer.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3';
+        reviewContainer.innerHTML = runtime.discoveredPictures.map(p => `
+          <div class="bg-slate-900 border border-amber-400/40 rounded-xl p-2.5 text-center">
+            <div class="w-16 h-16 mx-auto bg-white rounded-lg p-1.5 flex items-center justify-center mb-1.5">
+              <img src="${p.image}" class="max-w-full max-h-full object-contain" />
+            </div>
+            <div class="font-display font-bold text-amber-300 text-base">${escapeHTML(p.name)}</div>
+          </div>
+        `).join('');
+      } else {
+        document.getElementById('stat-label-1').textContent = 'SENTENCES BUILT';
+        document.getElementById('stat-val-1').textContent = `${runtime.completedSentences.length} / ${appState.sentences.length}`;
+        document.getElementById('complete-review-title').textContent = '📝 COMPLETED ENGLISH SENTENCES';
+        reviewContainer.className = 'space-y-2';
+        reviewContainer.innerHTML = runtime.completedSentences.map((s, idx) => `
+          <div class="p-3 rounded-xl bg-slate-900 border border-emerald-400/40 font-display font-bold text-lg text-emerald-200">
+            ${idx + 1}. ${escapeHTML(s)}
+          </div>
+        `).join('');
+      }
+    }
+
+    /* ==========================================================================
+       10. TEACHER WORKSHOP: PICTURE CLUES, SENTENCES, SETTINGS & POSITION EDITOR
+       ========================================================================== */
+    function openWorkshop() {
+      SoundEngine.click();
+      showScreen('screen-workshop');
+      syncWorkshopControls();
+      switchWorkshopTab('picture');
+    }
+
+    function switchWorkshopTab(tab) {
+      SoundEngine.click();
+      ['picture', 'sentence', 'positions', 'settings'].forEach(t => {
+        const active = t === tab;
+        document.getElementById('wpanel-' + t).classList.toggle('hidden', !active);
+        document.getElementById('wtab-' + t).className = `px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base ${active ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+      });
+
+      if (tab === 'picture') renderPictureCluesEditor();
+      if (tab === 'sentence') renderSentenceCreatorEditor();
+      if (tab === 'positions') populatePositionEditorSelector();
+    }
+
+    function syncWorkshopControls() {
+      const s = appState.settings;
+      document.getElementById('slider-spotlight-size').value = s.radius;
+      document.getElementById('val-spotlight-size').textContent = s.radius + ' px';
+      document.getElementById('slider-spotlight-brightness').value = s.brightness;
+      document.getElementById('val-spotlight-brightness').textContent = s.brightness + '%';
+      document.getElementById('slider-bg-darkness').value = s.darkness;
+      document.getElementById('val-bg-darkness').textContent = s.darkness + '%';
+
+      document.getElementById('chk-sfx').checked = s.sfx;
+      document.getElementById('chk-bgm').checked = s.bgm;
+      document.getElementById('chk-separate-punct').checked = s.separatePunctuation;
+      document.getElementById('chk-show-hint').checked = s.showHint;
+
+      document.getElementById('sel-pic-speaking').value = s.picSpeakingLevel;
+      document.getElementById('sel-sent-speaking').value = s.sentSpeakingLevel;
+
+      updateDifficultyButtonsUI(s.difficulty);
+      setTeamMode(s.teamMode, true);
+      document.getElementById('team-name-0').value = appState.teams[0].name;
+      document.getElementById('team-name-1').value = appState.teams[1].name;
+      document.getElementById('team-name-2').value = appState.teams[2].name;
+    }
+
+    /* --- Picture Clues Editor --- */
+    function renderPictureCluesEditor() {
+      const grid = document.getElementById('picture-clues-list');
+      grid.innerHTML = appState.pictureClues.map((clue, idx) => `
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5">
+          <div class="relative w-full h-32 bg-white rounded-xl p-2 flex items-center justify-center overflow-hidden">
+            <img src="${clue.image}" alt="${escapeHTML(clue.name)}" class="max-w-full max-h-full object-contain" />
+            <button onclick="deletePictureClue(${idx})" title="Delete Clue" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-lg bg-rose-600 text-white font-bold text-xs flex items-center justify-center shadow">
+              ✕
+            </button>
+          </div>
+
+          <input type="text" value="${escapeHTML(clue.name)}" placeholder="Vocabulary word..." onchange="updatePictureClueName(${idx}, this.value)" class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 font-display font-bold text-base focus:outline-none focus:border-amber-400" />
+
+          <div class="flex gap-1.5">
+            <label class="flex-1 text-center py-1.5 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">
+              📁 Upload
+              <input type="file" accept="image/*" class="hidden" onchange="replacePictureClueFile(${idx}, event)" />
+            </label>
+            <button onclick="promptImageUrl(${idx})" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700">
+              🔗 URL
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updatePictureClueName(idx, val) {
+      appState.pictureClues[idx].name = val.trim() || 'Clue';
+    }
+
+    function deletePictureClue(idx) {
+      SoundEngine.click();
+      appState.pictureClues.splice(idx, 1);
+      renderPictureCluesEditor();
+    }
+
+    function addNewPictureClue(customImage = null, customName = 'New Word') {
+      SoundEngine.click();
+      const pos = generateDistributedPositions(appState.pictureClues.length + 1).pop();
+      const defaultStarSvg = svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><polygon points="60,12 74,44 108,48 82,72 89,106 60,89 31,106 38,72 12,48 46,44" fill="#fbbf24" stroke="#92400e" stroke-width="4"/></svg>`);
+      appState.pictureClues.push({
+        id: 'pic_' + Date.now(),
+        name: customName,
+        image: customImage || defaultStarSvg,
+        x: pos.x,
+        y: pos.y,
+        size: 80
+      });
+      renderPictureCluesEditor();
+      showToast('Added new picture clue!', 'success');
+    }
+
+    function resetFoodPresets() {
+      SoundEngine.click();
+      appState.pictureClues = FOOD_PRESETS_DATA.map((item, idx) => ({
+        id: 'pic_' + (idx + 1),
+        name: item.name,
+        image: item.image,
+        x: item.x,
+        y: item.y,
+        size: item.size
+      }));
+      renderPictureCluesEditor();
+      showToast('Restored 8 starter food clues!', 'success');
+    }
+
+    function replacePictureClueFile(idx, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        appState.pictureClues[idx].image = e.target.result;
+        if (appState.pictureClues[idx].name === 'New Word') {
+          const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+          appState.pictureClues[idx].name = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+        }
+        renderPictureCluesEditor();
+        showToast('Picture updated!', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function promptImageUrl(idx) {
+      const box = document.createElement('div');
+      box.className = 'fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4';
+      box.innerHTML = `
+        <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl max-w-md w-full p-5">
+          <h4 class="font-display font-bold text-lg text-amber-300 mb-2">Enter Image URL</h4>
+          <input type="url" id="temp-url-input" placeholder="https://example.com/image.png" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm mb-3" />
+          <div class="flex justify-end gap-2">
+            <button id="temp-url-cancel" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold text-sm">Cancel</button>
+            <button id="temp-url-ok" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm">Apply Image</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(box);
+      box.querySelector('#temp-url-cancel').onclick = () => box.remove();
+      box.querySelector('#temp-url-ok').onclick = () => {
+        const url = box.querySelector('#temp-url-input').value.trim();
+        if (url) {
+          appState.pictureClues[idx].image = url;
+          renderPictureCluesEditor();
+        }
+        box.remove();
+      };
+    }
+
+    // Clipboard Paste Image Listener
+    window.addEventListener('paste', (e) => {
+      if (document.getElementById('wpanel-picture').classList.contains('hidden')) return;
+      const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          const blob = item.getAsFile();
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            addNewPictureClue(ev.target.result, 'Pasted Clue');
+          };
+          reader.readAsDataURL(blob);
+          break;
+        }
+      }
+    });
+
+    /* --- Sentence Detective Creator --- */
+    function renderSentenceCreatorEditor() {
+      if (appState.selectedSentenceIndex >= appState.sentences.length) {
+        appState.selectedSentenceIndex = Math.max(0, appState.sentences.length - 1);
+      }
+      document.getElementById('sentence-count-badge').textContent = appState.sentences.length;
+
+      const listEl = document.getElementById('workshop-sentence-list');
+      listEl.innerHTML = appState.sentences.map((s, idx) => {
+        const isSelected = idx === appState.selectedSentenceIndex;
+        return `
+          <div onclick="selectSentenceToEdit(${idx})" class="p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${isSelected ? 'bg-emerald-950/80 border-emerald-400' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
+            <div class="truncate">
+              <span class="text-xs font-black text-emerald-400 mr-1.5">#${idx + 1}</span>
+              <span class="font-bold text-sm text-white">${escapeHTML(s.text)}</span>
+              <div class="text-xs text-slate-400 mt-0.5">${s.words.length} hidden word cards</div>
+            </div>
+            ${appState.sentences.length > 1 ? `
+              <button onclick="event.stopPropagation(); deleteSentenceItem(${idx})" class="px-2 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold">✕</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      if (!current) return;
+
+      document.getElementById('input-target-sentence').value = current.text;
+      renderSentenceWordCardsEditor(current);
+    }
+
+    function selectSentenceToEdit(idx) {
+      SoundEngine.click();
+      appState.selectedSentenceIndex = idx;
+      renderSentenceCreatorEditor();
+    }
+
+    function addNewSentenceItem() {
+      SoundEngine.click();
+      appState.sentences.push(buildSentenceObject("The dog runs fast.", appState.settings.separatePunctuation));
+      appState.selectedSentenceIndex = appState.sentences.length - 1;
+      renderSentenceCreatorEditor();
+    }
+
+    function deleteSentenceItem(idx) {
+      SoundEngine.click();
+      if (appState.sentences.length <= 1) return;
+      appState.sentences.splice(idx, 1);
+      appState.selectedSentenceIndex = Math.max(0, appState.selectedSentenceIndex - 1);
+      renderSentenceCreatorEditor();
+    }
+
+    function loadSentencePresets(level) {
+      SoundEngine.click();
+      const set = SAMPLE_SENTENCE_SETS[level] || SAMPLE_SENTENCE_SETS.easy;
+      appState.sentences = set.map(txt => buildSentenceObject(txt, appState.settings.separatePunctuation));
+      appState.selectedSentenceIndex = 0;
+      renderSentenceCreatorEditor();
+      showToast(`Loaded ${level.toUpperCase()} sentence set!`, 'success');
+    }
+
+    function onTargetSentenceInput(newText) {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      if (!current) return;
+      current.text = newText;
+      reparseCurrentSentence();
+    }
+
+    function reparseCurrentSentence() {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      if (!current) return;
+      const tokens = splitSentenceIntoTokens(current.text, appState.settings.separatePunctuation);
+      const positions = generateDistributedPositions(tokens.length);
+      current.words = tokens.map((w, i) => ({
+        id: current.words[i]?.id || ('w_' + i + '_' + Math.random().toString(36).slice(2, 6)),
+        text: w,
+        x: current.words[i]?.x ?? positions[i].x,
+        y: current.words[i]?.y ?? positions[i].y,
+        size: current.words[i]?.size ?? 92
+      }));
+      renderSentenceWordCardsEditor(current);
+    }
+
+    function togglePunctuationMode(separate) {
+      appState.settings.separatePunctuation = separate;
+      reparseCurrentSentence();
+    }
+
+    function renderSentenceWordCardsEditor(sentenceObj) {
+      const container = document.getElementById('sentence-word-cards-editor');
+      container.innerHTML = sentenceObj.words.map((w, idx) => `
+        <div class="flex items-center gap-1 bg-amber-300 text-slate-950 rounded-xl px-2.5 py-1.5 font-display font-bold shadow">
+          <span class="text-xs opacity-60">${idx + 1}.</span>
+          <input type="text" value="${escapeHTML(w.text)}" onchange="editWordCardText(${idx}, this.value)" style="width: ${Math.max(3, w.text.length + 1)}ch" class="bg-transparent border-b border-amber-700 focus:outline-none text-center font-bold" />
+          <button onclick="moveWordCard(${idx}, -1)" class="text-xs px-1 hover:bg-amber-400 rounded" title="Move Left">◀</button>
+          <button onclick="moveWordCard(${idx}, 1)" class="text-xs px-1 hover:bg-amber-400 rounded" title="Move Right">▶</button>
+          <button onclick="deleteWordCard(${idx})" class="text-xs px-1 text-rose-700 hover:bg-amber-400 rounded" title="Delete">✕</button>
+        </div>
+      `).join('');
+
+      document.getElementById('sentence-preview-readout').textContent =
+        sentenceObj.words.map(w => w.text).join(' | ');
+    }
+
+    function editWordCardText(idx, val) {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      current.words[idx].text = val.trim() || '?';
+      current.text = current.words.map(w => w.text).join(' ').replace(/\s+([.,!?;:])/g, '$1');
+      document.getElementById('input-target-sentence').value = current.text;
+      renderSentenceWordCardsEditor(current);
+    }
+
+    function moveWordCard(idx, dir) {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= current.words.length) return;
+      const temp = current.words[idx];
+      current.words[idx] = current.words[newIdx];
+      current.words[newIdx] = temp;
+      current.text = current.words.map(w => w.text).join(' ').replace(/\s+([.,!?;:])/g, '$1');
+      document.getElementById('input-target-sentence').value = current.text;
+      renderSentenceWordCardsEditor(current);
+    }
+
+    function deleteWordCard(idx) {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      if (current.words.length <= 1) return;
+      current.words.splice(idx, 1);
+      current.text = current.words.map(w => w.text).join(' ').replace(/\s+([.,!?;:])/g, '$1');
+      document.getElementById('input-target-sentence').value = current.text;
+      renderSentenceWordCardsEditor(current);
+    }
+
+    function addWordCardToSentence() {
+      const current = appState.sentences[appState.selectedSentenceIndex];
+      current.words.push({
+        id: 'w_' + Date.now(),
+        text: 'word',
+        x: 50,
+        y: 50,
+        size: 92
+      });
+      current.text = current.words.map(w => w.text).join(' ');
+      document.getElementById('input-target-sentence').value = current.text;
+      renderSentenceWordCardsEditor(current);
+    }
+
+    /* --- Visual Object Position & Resize Editor --- */
+    function populatePositionEditorSelector() {
+      const sel = document.getElementById('editor-target-selector');
+      sel.innerHTML = `<option value="picture">🖼️ Picture Detective Clues (${appState.pictureClues.length})</option>` +
+        appState.sentences.map((s, idx) => `<option value="sentence_${idx}">📝 Sentence #${idx + 1}: ${escapeHTML(s.text.slice(0, 32))}</option>`).join('');
+      renderPositionEditor();
+    }
+
+    function getEditorTargetItems() {
+      const val = document.getElementById('editor-target-selector').value;
+      if (val === 'picture') {
+        return { type: 'picture', items: appState.pictureClues, bg: appState.pictureBackground };
+      } else {
+        const idx = Number(val.split('_')[1]) || 0;
+        return { type: 'sentence', items: appState.sentences[idx].words, bg: appState.sentenceBackground };
+      }
+    }
+
+    function renderPositionEditor() {
+      const stage = document.getElementById('position-editor-stage');
+      const { type, items, bg } = getEditorTargetItems();
+      stage.style.backgroundImage = `url("${bg}")`;
+      stage.innerHTML = '';
+
+      const stageRect = stage.getBoundingClientRect();
+      const scale = Math.max(0.45, (stageRect.width || 800) / 1000);
+
+      items.forEach((item) => {
+        const el = document.createElement('div');
+        el.className = 'editor-clue-item';
+        el.style.left = item.x + '%';
+        el.style.top = item.y + '%';
+
+        if (type === 'picture') {
+          el.style.width = Math.round(item.size * scale) + 'px';
+          el.innerHTML = `<img src="${item.image}" class="w-full h-auto block pointer-events-none" />`;
+        } else {
+          const fontSize = Math.max(14, Math.round((item.size / 92) * 22 * scale));
+          el.innerHTML = `<div class="word-clue-card pointer-events-none" style="font-size:${fontSize}px">${escapeHTML(item.text)}</div>`;
+        }
+
+        // Corner Resize Handle
+        const handle = document.createElement('div');
+        handle.className = 'resize-handle';
+        handle.innerHTML = '<span class="text-[10px] font-black text-slate-950">⤡</span>';
+        el.appendChild(handle);
+
+        // Dragging logic
+        let isDragging = false;
+        let isResizing = false;
+        let startX = 0, startY = 0, origSize = item.size;
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.target === handle || handle.contains(e.target)) return;
+          e.stopPropagation();
+          isDragging = true;
+          el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const r = stage.getBoundingClientRect();
+          const pctX = ((e.clientX - r.left) / r.width) * 100;
+          const pctY = ((e.clientY - r.top) / r.height) * 100;
+          item.x = Math.max(6, Math.min(94, Math.round(pctX * 10) / 10));
+          item.y = Math.max(8, Math.min(92, Math.round(pctY * 10) / 10));
+          el.style.left = item.x + '%';
+          el.style.top = item.y + '%';
+        });
+
+        el.addEventListener('pointerup', (e) => {
+          if (isDragging) {
+            isDragging = false;
+            el.releasePointerCapture(e.pointerId);
+          }
+        });
+
+        // Resizing logic (Preserves aspect ratio)
+        handle.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          isResizing = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origSize = item.size;
+          handle.setPointerCapture(e.pointerId);
+        });
+
+        handle.addEventListener('pointermove', (e) => {
+          if (!isResizing) return;
+          const delta = ((e.clientX - startX) + (e.clientY - startY)) * 0.65;
+          item.size = Math.max(44, Math.min(180, Math.round(origSize + delta)));
+          const curScale = Math.max(0.45, stage.getBoundingClientRect().width / 1000);
+          if (type === 'picture') {
+            el.style.width = Math.round(item.size * curScale) + 'px';
+          } else {
+            const fSize = Math.max(14, Math.round((item.size / 92) * 22 * curScale));
+            el.querySelector('.word-clue-card').style.fontSize = fSize + 'px';
+          }
+        });
+
+        handle.addEventListener('pointerup', (e) => {
+          if (isResizing) {
+            isResizing = false;
+            handle.releasePointerCapture(e.pointerId);
+          }
+        });
+
+        stage.appendChild(el);
+      });
+    }
+
+    function resetCurrentEditorPositions() {
+      SoundEngine.click();
+      const { items } = getEditorTargetItems();
+      const positions = generateDistributedPositions(items.length);
+      items.forEach((item, i) => {
+        item.x = positions[i].x;
+        item.y = positions[i].y;
+        item.size = 85;
+      });
+      renderPositionEditor();
+      showToast('Positions evenly distributed!', 'info');
+    }
+
+    /* --- Flashlight, Difficulty, Backgrounds & Team Settings --- */
+    function applyDifficultyPreset(level) {
+      SoundEngine.click();
+      appState.settings.difficulty = level;
+      if (level === 'easy') {
+        appState.settings.radius = 155;
+        appState.settings.darkness = 84;
+        appState.settings.brightness = 95;
+        appState.pictureClues.forEach(c => c.size = 98);
+      } else if (level === 'medium') {
+        appState.settings.radius = 110;
+        appState.settings.darkness = 94;
+        appState.settings.brightness = 85;
+        appState.pictureClues.forEach(c => c.size = 80);
+      } else {
+        appState.settings.radius = 74;
+        appState.settings.darkness = 98;
+        appState.settings.brightness = 75;
+        appState.pictureClues.forEach(c => c.size = 64);
+      }
+      syncWorkshopControls();
+      showToast(`Applied ${level.toUpperCase()} difficulty preset!`, 'success');
+    }
+
+    function updateDifficultyButtonsUI(activeLevel) {
+      ['easy', 'medium', 'hard'].forEach(lvl => {
+        const btn = document.getElementById('diff-btn-' + lvl);
+        if (!btn) return;
+        btn.className = lvl === activeLevel
+          ? 'py-2 rounded-xl font-bold text-sm border border-amber-400 bg-amber-400 text-slate-950'
+          : 'py-2 rounded-xl font-bold text-sm border border-slate-700 bg-slate-800 text-slate-300';
+      });
+    }
+
+    function updateFlashlightSetting(key, val) {
+      const num = Number(val);
+      appState.settings[key] = num;
+      if (key === 'radius') document.getElementById('val-spotlight-size').textContent = num + ' px';
+      if (key === 'brightness') document.getElementById('val-spotlight-brightness').textContent = num + '%';
+      if (key === 'darkness') document.getElementById('val-bg-darkness').textContent = num + '%';
+    }
+
+    function toggleBGMSetting(enabled) {
+      appState.settings.bgm = enabled;
+      if (!enabled) SoundEngine.stopBGM();
+    }
+
+    function uploadBackgroundImage(mode, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (mode === 'picture') appState.pictureBackground = e.target.result;
+        else appState.sentenceBackground = e.target.result;
+        showToast(`Updated ${mode} mode background!`, 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetBackgroundImage(mode) {
+      SoundEngine.click();
+      if (mode === 'picture') appState.pictureBackground = DEFAULT_BACKGROUND_SVG;
+      else appState.sentenceBackground = DEFAULT_BACKGROUND_SVG;
+      showToast(`Restored default mystery background for ${mode} mode.`, 'info');
+    }
+
+    function setTeamMode(enabled, silent = false) {
+      if (!silent) SoundEngine.click();
+      appState.settings.teamMode = enabled;
+      document.getElementById('btn-mode-solo').className = !enabled ? 'px-3 py-1.5 bg-amber-400 text-slate-950' : 'px-3 py-1.5 bg-slate-800 text-slate-300';
+      document.getElementById('btn-mode-team').className = enabled ? 'px-3 py-1.5 bg-emerald-400 text-slate-950' : 'px-3 py-1.5 bg-slate-800 text-slate-300';
+      document.getElementById('team-names-config').classList.toggle('hidden', !enabled);
+    }
+
+    /* ==========================================================================
+       11. JSON ACTIVITY EXPORT & IMPORT
+       ========================================================================== */
+    function exportActivityJSON() {
+      SoundEngine.click();
+      const payload = {
+        app: 'SPOT_IT_DETECTIVE_FLASHLIGHT_MISSION',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: appState
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `spot-it-mission-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('📤 Activity exported as JSON!', 'success');
+    }
+
+    function importActivityJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedData = parsed.data || parsed;
+
+          if (!Array.isArray(importedData.pictureClues) || !Array.isArray(importedData.sentences)) {
+            throw new Error('Missing pictureClues or sentences arrays.');
+          }
+
+          appState = {
+            ...createDefaultState(),
+            ...importedData,
+            settings: { ...createDefaultState().settings, ...(importedData.settings || {}) }
+          };
+
+          saveAllSettings();
+          syncWorkshopControls();
+          renderPictureCluesEditor();
+          renderSentenceCreatorEditor();
+          showToast('📥 Activity JSON imported successfully!', 'success');
+        } catch (err) {
+          showToast('❌ Invalid JSON file: ' + err.message, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==========================================================================
+       12. BOOTSTRAP ON WINDOW LOAD
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      initStarfield();
+      loadStateFromStorage();
+      initStagePointerEvents();
+    });
+  </script>
+</body>
+</html>
